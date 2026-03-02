@@ -168,3 +168,9 @@
 - [x] Backend: endpoint devedores.historico para buscar o log de um devedor
 - [x] Frontend: exibir timeline de histórico no modal de detalhes do devedor
 - [x] Frontend: mostrar fase anterior → fase nova, data formatada e nome do usuário responsável
+
+## Observação Obrigatória em Fases Críticas
+
+- [x] Modal de mudança de fase: campo Observação obrigatório quando fase = Jurídico ou Protestado
+- [x] Indicador visual: label com asterisco vermelho e borda destacada no campo quando obrigatório
+- [x] Validação: bloquear confirmação e exibir mensagem de erro se observação estiver vazia
