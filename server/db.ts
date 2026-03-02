@@ -418,3 +418,169 @@ export async function getHistoricoByDevedor(devedorId: number) {
   if (!db) return [];
   return db.select().from(historicoFases).where(eq(historicoFases.devedorId, devedorId)).orderBy(desc(historicoFases.createdAt));
 }
+
+// ─── Alertas de vencimento ────────────────────────────────────────────────────
+
+export interface AlertaDevedor {
+  id: number;
+  nome: string;
+  cpfCnpj: string | null;
+  valorDivida: string;
+  fase: string;
+  tipoDivida: string | null;
+  dataNotificacao: Date | null;
+  fimNotificacao: Date | null;
+  diasDesdeNotificacao: number | null;
+  diasParaVencimento: number | null;
+  tipoAlerta: "vencido" | "vence_hoje" | "vence_em_breve" | "sem_retorno";
+  urgencia: "critica" | "alta" | "media";
+}
+
+/**
+ * Retorna devedores que precisam de atenção:
+ * - Notificados com prazo de fim de notificação vencido ou próximo (≤ 7 dias)
+ * - Notificados há mais de 30 dias sem mudança de fase (sem retorno)
+ * - Parcelamentos com prazo vencido
+ */
+export async function getAlertas(diasSemRetorno = 30, diasAntecedencia = 7): Promise<AlertaDevedor[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+
+  // Busca devedores nas fases que precisam de acompanhamento
+  const candidatos = await db
+    .select({
+      id: devedores.id,
+      nome: devedores.nome,
+      cpfCnpj: devedores.cpfCnpj,
+      valorDivida: devedores.valorDivida,
+      fase: devedores.fase,
+      tipoDivida: devedores.tipoDivida,
+      dataNotificacao: devedores.dataNotificacao,
+      fimNotificacao: devedores.fimNotificacao,
+    })
+    .from(devedores)
+    .where(
+      sql`fase IN ('Notificado', 'Refis/Parcelamento', 'Pendente')`
+    )
+    .orderBy(devedores.dataNotificacao);
+
+  const alertas: AlertaDevedor[] = [];
+
+  for (const d of candidatos) {
+    const dataNotif = d.dataNotificacao ? new Date(d.dataNotificacao) : null;
+    const fimNotif = d.fimNotificacao ? new Date(d.fimNotificacao) : null;
+
+    let diasDesdeNotificacao: number | null = null;
+    let diasParaVencimento: number | null = null;
+    let tipoAlerta: AlertaDevedor["tipoAlerta"] | null = null;
+    let urgencia: AlertaDevedor["urgencia"] = "media";
+
+    if (dataNotif) {
+      diasDesdeNotificacao = Math.floor((hoje.getTime() - dataNotif.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    if (fimNotif) {
+      diasParaVencimento = Math.floor((fimNotif.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
+
+      if (diasParaVencimento < 0) {
+        // Prazo de notificação já venceu
+        tipoAlerta = "vencido";
+        urgencia = "critica";
+      } else if (diasParaVencimento === 0) {
+        tipoAlerta = "vence_hoje";
+        urgencia = "critica";
+      } else if (diasParaVencimento <= diasAntecedencia) {
+        tipoAlerta = "vence_em_breve";
+        urgencia = diasParaVencimento <= 3 ? "alta" : "media";
+      }
+    }
+
+    // Se não tem fim de notificação mas está notificado há muito tempo
+    if (!tipoAlerta && d.fase === "Notificado" && diasDesdeNotificacao !== null && diasDesdeNotificacao >= diasSemRetorno) {
+      tipoAlerta = "sem_retorno";
+      urgencia = diasDesdeNotificacao >= diasSemRetorno * 2 ? "alta" : "media";
+    }
+
+    // Pendentes há muito tempo sem nenhuma ação
+    if (!tipoAlerta && d.fase === "Pendente" && diasDesdeNotificacao !== null && diasDesdeNotificacao >= diasSemRetorno) {
+      tipoAlerta = "sem_retorno";
+      urgencia = "media";
+    }
+
+    if (tipoAlerta) {
+      alertas.push({
+        id: d.id,
+        nome: d.nome,
+        cpfCnpj: d.cpfCnpj ?? null,
+        valorDivida: String(d.valorDivida),
+        fase: d.fase,
+        tipoDivida: d.tipoDivida ?? null,
+        dataNotificacao: dataNotif,
+        fimNotificacao: fimNotif,
+        diasDesdeNotificacao,
+        diasParaVencimento,
+        tipoAlerta,
+        urgencia,
+      });
+    }
+  }
+
+  // Ordenar: críticos primeiro, depois por dias para vencimento
+  alertas.sort((a, b) => {
+    const urgOrder = { critica: 0, alta: 1, media: 2 };
+    const diff = urgOrder[a.urgencia] - urgOrder[b.urgencia];
+    if (diff !== 0) return diff;
+    // Dentro da mesma urgência: vencidos primeiro (diasParaVencimento mais negativo)
+    const dA = a.diasParaVencimento ?? 9999;
+    const dB = b.diasParaVencimento ?? 9999;
+    return dA - dB;
+  });
+
+  return alertas;
+}
+
+/**
+ * Lista todos os devedores com fase=Pago, ordenados por data de pagamento mais recente.
+ * Usado na aba Arrecadação para exibir nome, data real de pagamento e valor.
+ */
+export async function listaPagamentos(filtroAno?: string) {
+  const db = await getDb();
+  if (!db) return [];
+
+  const conditions = [sql`fase = 'Pago'`];
+  if (filtroAno) {
+    // Filtra pelo ano da data de pagamento
+    conditions.push(sql`YEAR(dataPagamento) = ${parseInt(filtroAno)}`);
+  }
+
+  const result = await db
+    .select({
+      id: devedores.id,
+      nome: devedores.nome,
+      cpfCnpj: devedores.cpfCnpj,
+      anoDivida: devedores.anoDivida,
+      tipoDivida: devedores.tipoDivida,
+      valorDivida: devedores.valorDivida,
+      valorPago: devedores.valorPago,
+      dataPagamento: devedores.dataPagamento,
+      cadastroMunicipal: devedores.cadastroMunicipal,
+    })
+    .from(devedores)
+    .where(sql`fase = 'Pago'`)
+    .orderBy(sql`dataPagamento DESC, id DESC`);
+
+  return result.map((r) => ({
+    id: r.id,
+    nome: r.nome,
+    cpfCnpj: r.cpfCnpj ?? null,
+    anoDivida: r.anoDivida ?? null,
+    tipoDivida: r.tipoDivida ?? null,
+    valorDivida: String(r.valorDivida ?? "0"),
+    valorPago: String(r.valorPago ?? r.valorDivida ?? "0"),
+    dataPagamento: r.dataPagamento ? r.dataPagamento.toISOString() : null,
+    cadastroMunicipal: r.cadastroMunicipal ?? null,
+  }));
+}

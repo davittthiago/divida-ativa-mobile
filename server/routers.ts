@@ -420,6 +420,16 @@ export const appRouter = router({
           if (input.fase === "Notificado") updateData.dataNotificacao = new Date(input.dataEvento);
           if (input.fase === "Pago") updateData.dataPagamento = new Date(input.dataEvento);
           if (input.fase === "Protestado") updateData.dataEnvioCartorio = new Date(input.dataEvento);
+        } else if (input.fase === "Pago" && !devedor.dataPagamento) {
+          // Se não informou data, usa hoje
+          updateData.dataPagamento = new Date();
+        }
+        // Ao marcar como Pago, preencher valorPago com valorDivida se ainda estiver zerado
+        if (input.fase === "Pago") {
+          const valorPagoAtual = parseFloat(String(devedor.valorPago ?? "0"));
+          if (valorPagoAtual === 0) {
+            updateData.valorPago = devedor.valorDivida;
+          }
         }
         await db.updateDevedor(input.id, updateData);
         await db.addHistoricoFase({ devedorId: input.id, faseAnterior, faseNova: input.fase, observacao: input.observacao ?? `Fase alterada para ${input.fase}`, alteradoPor: me.id, alteradoPorNome: me.displayName ?? me.username });
@@ -469,6 +479,37 @@ export const appRouter = router({
       if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
       return db.getArrecadacaoPorTipo();
     }),
+
+    /**
+     * Lista todos os devedores pagos com data de pagamento real.
+     * Usado na aba Arrecadação para exibir nome + data + valor.
+     */
+    listaPagamentos: publicProcedure
+      .input(z.object({ filtroAno: z.string().optional() }).nullish())
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.listaPagamentos(input?.filtroAno ?? undefined);
+      }),
+
+    /**
+     * Alertas de vencimento: devedores que precisam de atenção imediata.
+     * Retorna notificados com prazo vencido/próximo e sem retorno há muito tempo.
+     */
+    alertas: publicProcedure
+      .input(z.object({
+        diasSemRetorno: z.number().min(1).max(365).default(30),
+        diasAntecedencia: z.number().min(1).max(60).default(7),
+      }).nullish())
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.getAlertas(input?.diasSemRetorno ?? 30, input?.diasAntecedencia ?? 7);
+      }),
   }),
 
   // ─── Histórico ─────────────────────────────────────────────────────────────

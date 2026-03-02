@@ -106,3 +106,33 @@
 - [x] App mobile: fallback offline com dados em cache local
 - [x] Tela de Perfil: formulário de alteração de senha (senha atual + nova + confirmação)
 - [x] Tela de Perfil: link na sidebar para acessar o perfil
+
+## Sistema de Notificações de Vencimentos
+
+- [x] Backend: endpoint para buscar devedores com alertas (notificados há X dias sem retorno, parcelamentos vencidos)
+- [x] Dashboard web: painel de alertas com contagem de devedores em atenção
+- [x] Dashboard web: lista de devedores com vencimento próximo ou atrasado
+- [x] Dashboard web: badge de notificação na sidebar com contagem de alertas
+- [x] Dashboard web: ações rápidas direto do painel de alertas (mudar fase, ver detalhes)
+- [x] Configuração: prazo padrão de alerta (ex.: 30 dias após notificação sem retorno)
+
+## Correção Aba Arrecadação (Urgente)
+
+- [x] Investigar query getArrecadacaoPorAno — verificar se considera valorPago corretamente
+- [x] Corrigir: pagamentos registrados devem aparecer na aba Arrecadação automaticamente
+- [x] Adicionar coluna Data de Pagamento na tabela de arrecadação
+- [x] Mostrar lista detalhada de devedores pagos por ano (com data de pagamento)
+- [x] Garantir que ao registrar um pagamento, a aba Arrecadação seja atualizada em tempo real
+
+## Reformulação Aba Arrecadação
+
+- [x] Backend: endpoint listaPagamentos — retorna todos devedores com fase=Pago, com nome, dataPagamento, valorPago, anoDivida, tipoDivida
+- [x] Frontend: aba Arrecadação mostra tabela com Nome, Data de Pagamento, Valor Pago, Ano da Dívida, Tipo
+- [x] Frontend: filtro por mês/ano de pagamento na tabela
+- [x] Frontend: cards de totais (total arrecadado, quantidade de pagamentos, média por pagamento)
+- [x] Frontend: ordenação por data de pagamento (mais recente primeiro)
+
+## Correções Urgentes
+
+- [x] Corrigir erro na tela de Cadastro de Usuário (Gerenciar Usuários)
+- [x] Corrigir erro na tela de Arrecadação
