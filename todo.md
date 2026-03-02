@@ -50,3 +50,7 @@
 - [x] Login compartilhado: banco de dados PostgreSQL para dados compartilhados
 - [x] Login compartilhado: múltiplos usuários com acesso simultâneo
 - [x] Login compartilhado: dados sincronizados em tempo real entre usuários
+
+## Correções
+
+- [ ] Corrigir tela de login: mostrar formulário de cadastro do primeiro acesso corretamente

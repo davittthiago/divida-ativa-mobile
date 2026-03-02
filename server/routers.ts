@@ -91,6 +91,14 @@ export const appRouter = router({
     }),
 
     /**
+     * Verifica se há usuários cadastrados (para detectar primeiro acesso).
+     */
+    hasUsers: publicProcedure.query(async () => {
+      const users = await db.listLocalUsers();
+      return { hasUsers: users.length > 0 };
+    }),
+
+    /**
      * Inicializa o sistema criando o primeiro usuário admin.
      * Só funciona se não existir nenhum usuário cadastrado.
      */
