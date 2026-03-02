@@ -232,7 +232,9 @@ export async function getDashboardStats() {
     .select({
       fase: devedores.fase,
       count: sql<number>`count(*)`,
-      total: sql<number>`sum(valorDivida)`,
+      // Para fase Pago: usa valorPago (valor efetivamente recebido)
+      // Para demais fases: usa valorDivida (valor em aberto)
+      total: sql<number>`SUM(CASE WHEN fase = 'Pago' THEN COALESCE(valorPago, valorDivida) ELSE valorDivida END)`,
     })
     .from(devedores)
     .groupBy(devedores.fase);

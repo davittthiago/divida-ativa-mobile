@@ -136,3 +136,9 @@
 
 - [x] Corrigir erro na tela de Cadastro de Usuário (Gerenciar Usuários)
 - [x] Corrigir erro na tela de Arrecadação
+
+## Correções Alertas e Relatórios
+
+- [x] Alertas: excluir devedores com fase=Pago da lista de alertas de vencimento
+- [x] Relatórios: corrigir exibição de valor na fase Pago (deve mostrar valorPago, não zero)
+- [x] Relatórios: verificar se o total arrecadado bate com a aba Arrecadação
