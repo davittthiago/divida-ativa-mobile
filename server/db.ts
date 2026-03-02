@@ -151,20 +151,27 @@ export async function countAdminUsers() {
 
 // ─── Devedores ────────────────────────────────────────────────────────────────
 
-export async function listDevedores(opts?: { fase?: string; search?: string; page?: number; pageSize?: number }) {
+export async function listDevedores(opts?: { fase?: string; search?: string; busca?: string; tipo?: string; anoReferencia?: string; page?: number; pageSize?: number }) {
   const db = await getDb();
-  if (!db) return { data: [], total: 0 };
+  if (!db) return { data: [], total: 0, items: [], total_count: 0 };
   const page = opts?.page ?? 1;
   const pageSize = opts?.pageSize ?? 50;
   const offset = (page - 1) * pageSize;
 
   const conditions = [];
-  if (opts?.fase && opts.fase !== "Todos") {
+  if (opts?.fase && opts.fase !== "Todos" && opts.fase !== "") {
     conditions.push(eq(devedores.fase, opts.fase as Devedor["fase"]));
   }
-  if (opts?.search) {
-    const term = `%${opts.search}%`;
+  const searchTerm = opts?.search || opts?.busca;
+  if (searchTerm) {
+    const term = `%${searchTerm}%`;
     conditions.push(or(like(devedores.nome, term), like(devedores.cpfCnpj, term)));
+  }
+  if (opts?.tipo && opts.tipo !== "") {
+    conditions.push(eq(devedores.tipoDivida, opts.tipo as any));
+  }
+  if (opts?.anoReferencia && opts.anoReferencia !== "") {
+    conditions.push(like(devedores.anoDivida, `%${opts.anoReferencia}%`));
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -174,7 +181,8 @@ export async function listDevedores(opts?: { fase?: string; search?: string; pag
     db.select({ count: sql<number>`count(*)` }).from(devedores).where(whereClause),
   ]);
 
-  return { data, total: Number(countResult[0]?.count ?? 0) };
+  const total = Number(countResult[0]?.count ?? 0);
+  return { data, items: data, total, total_count: total };
 }
 
 export async function getDevedorById(id: number) {

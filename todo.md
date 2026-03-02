@@ -68,3 +68,25 @@
 - [x] Importação inteligente: preservar fase, histórico e dados de quem já pagou/foi notificado
 - [x] Importação inteligente: acrescentar apenas novas dívidas/credores não existentes
 - [x] Importação: campo para upload de arquivo .xls/.xlsx diretamente no navegador
+
+## Nova Página Web Completa (Fase 4)
+
+- [x] Reescrever index.html com design moderno e profissional
+- [x] Layout: sidebar fixa com logo, menu e info do usuário
+- [x] Dashboard: cards de fases, valor total, gráfico de barras por fase
+- [x] Devedores: tabela paginada com busca, filtros e ordenação
+- [x] Modal de detalhes: dados completos, histórico e mudança de fase
+- [x] Formulário cadastro/edição: campos organizados em seções
+- [x] Relatórios: gráficos, tabela por fase e botão imprimir
+- [x] Arrecadação por Ano: tabela com progresso e totais
+- [x] Importar Excel: upload com feedback de resultado
+- [x] Usuários: listagem e criação de novos usuários
+- [x] Login: tela moderna com logo e campos de acesso
+- [x] Impressão: CSS otimizado para todas as telas
+
+## Correções de Login (Fase 5)
+
+- [x] Separar tela de Login (Entrar) da função de Cadastrar novo usuário
+- [x] Login: mostrar apenas usuário/senha com botão Entrar quando já há usuários
+- [x] Cadastrar: acessível apenas pelo admin dentro do sistema (menu Usuários)
+- [x] Corrigir cookie de sessão para funcionar corretamente no navegador

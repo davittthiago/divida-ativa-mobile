@@ -170,16 +170,37 @@ export const appRouter = router({
   // ─── Devedores ─────────────────────────────────────────────────────────────
   devedores: router({
     list: publicProcedure
-      .input(z.object({ fase: z.string().optional(), search: z.string().optional(), page: z.number().default(1), pageSize: z.number().default(50) }).optional())
+      .input(z.object({
+        fase: z.string().optional(),
+        search: z.string().optional(),
+        busca: z.string().optional(),
+        tipo: z.string().optional(),
+        anoReferencia: z.string().optional(),
+        page: z.number().default(1),
+        pageSize: z.number().default(50),
+      }).optional())
       .query(async ({ ctx, input }) => {
         const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
         if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
         const session = decodeLocalSession(token);
         if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
-        return db.listDevedores(input);
+        // Aceitar tanto 'search' quanto 'busca'
+        const normalizedInput = input ? { ...input, search: input.search || input.busca } : undefined;
+        return db.listDevedores(normalizedInput);
       }),
 
     get: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.getDevedorById(input.id);
+      }),
+
+    // Alias para compatibilidade com o frontend
+    getById: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ ctx, input }) => {
         const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
@@ -352,6 +373,35 @@ export const appRouter = router({
      * Importação inteligente: não duplica credores existentes (por CPF/CNPJ ou nome),
      * preserva fase e histórico, apenas acrescenta novos.
      */
+    mudarFase: publicProcedure
+      .input(z.object({
+        id: z.number(),
+        fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]),
+        observacao: z.string().optional(),
+        dataEvento: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role === "viewer") throw new TRPCError({ code: "FORBIDDEN" });
+        const devedor = await db.getDevedorById(input.id);
+        if (!devedor) throw new TRPCError({ code: "NOT_FOUND" });
+        const faseAnterior = devedor.fase;
+        // Update fase and relevant date fields
+        const updateData: Record<string, unknown> = { fase: input.fase };
+        if (input.dataEvento) {
+          if (input.fase === "Notificado") updateData.dataNotificacao = new Date(input.dataEvento);
+          if (input.fase === "Pago") updateData.dataPagamento = new Date(input.dataEvento);
+          if (input.fase === "Protestado") updateData.dataEnvioCartorio = new Date(input.dataEvento);
+        }
+        await db.updateDevedor(input.id, updateData);
+        await db.addHistoricoFase({ devedorId: input.id, faseAnterior, faseNova: input.fase, observacao: input.observacao ?? `Fase alterada para ${input.fase}`, alteradoPor: me.id, alteradoPorNome: me.displayName ?? me.username });
+        return { success: true };
+      }),
+
     smartImport: publicProcedure
       .input(z.array(z.object({
         nome: z.string(),
