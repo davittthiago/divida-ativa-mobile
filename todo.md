@@ -154,3 +154,9 @@
 - [x] Modal de mudança de fase: exibir campo de data quando fase selecionada = "Pago"
 - [x] Backend: salvar dataPagamento informada pelo usuário ao mudar fase para Pago
 - [x] Aba Arrecadação: exibir a data de pagamento registrada manualmente
+
+## Redefinir Senha de Usuário
+
+- [x] Backend: endpoint usuarios.resetPassword (admin redefine senha de qualquer usuário)
+- [x] Frontend: botão "Redefinir Senha" na linha de cada usuário na tela Gerenciar Usuários
+- [x] Frontend: modal de confirmação com campo de nova senha e confirmação

@@ -189,6 +189,24 @@ export const appRouter = router({
         await db.deleteLocalUser(input.id);
         return { success: true };
       }),
+
+    resetPassword: publicProcedure
+      .input(z.object({
+        id: z.number(),
+        newPassword: z.string().min(6, "A senha deve ter pelo menos 6 caracteres"),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        // Não permite redefinir a própria senha por aqui (use o perfil)
+        if (input.id === me.id) throw new TRPCError({ code: "BAD_REQUEST", message: "Use a tela de Perfil para alterar sua própria senha" });
+        await db.updateLocalUser(input.id, { password: input.newPassword });
+        return { success: true };
+      }),
   }),
 
   // ─── Devedores ─────────────────────────────────────────────────────────────
