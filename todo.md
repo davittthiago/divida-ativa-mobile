@@ -148,3 +148,9 @@
 - [x] Alertas: adicionar barra de filtro por tipo (Todos, IPTU, ISS, Taxa de Lixo, Horas Máquinas, Outras)
 - [x] Alertas: filtro atualiza os grupos e contadores em tempo real sem recarregar do servidor
 - [x] Alertas: mostrar contagem de cada tipo no filtro
+
+## Data de Pagamento Manual
+
+- [x] Modal de mudança de fase: exibir campo de data quando fase selecionada = "Pago"
+- [x] Backend: salvar dataPagamento informada pelo usuário ao mudar fase para Pago
+- [x] Aba Arrecadação: exibir a data de pagamento registrada manualmente
