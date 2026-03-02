@@ -174,3 +174,11 @@
 - [x] Modal de mudança de fase: campo Observação obrigatório quando fase = Jurídico ou Protestado
 - [x] Indicador visual: label com asterisco vermelho e borda destacada no campo quando obrigatório
 - [x] Validação: bloquear confirmação e exibir mensagem de erro se observação estiver vazia
+
+## Valor Pago Editável no Registro de Pagamento
+
+- [x] Modal: exibir campo "Valor Pago" pré-preenchido com valorDivida ao selecionar fase Pago
+- [x] Modal: permitir edição do valor para quitação parcial ou com desconto
+- [x] Modal: mostrar saldo devedor calculado em tempo real (valorDivida - valorPago)
+- [x] Backend: salvar o valorPago informado pelo usuário (não apenas copiar valorDivida)
+- [x] Frontend: exibir saldo devedor atualizado na lista e no modal de detalhes

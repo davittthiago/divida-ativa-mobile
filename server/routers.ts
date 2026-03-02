@@ -421,6 +421,8 @@ export const appRouter = router({
         fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]),
         observacao: z.string().optional(),
         dataEvento: z.string().optional(),
+        dataPagamento: z.string().nullable().optional(),
+        valorPago: z.number().nullable().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
@@ -442,11 +444,16 @@ export const appRouter = router({
           // Se não informou data, usa hoje
           updateData.dataPagamento = new Date();
         }
-        // Ao marcar como Pago, preencher valorPago com valorDivida se ainda estiver zerado
+        // Ao marcar como Pago, usar valorPago informado pelo usuário ou valorDivida como fallback
         if (input.fase === "Pago") {
-          const valorPagoAtual = parseFloat(String(devedor.valorPago ?? "0"));
-          if (valorPagoAtual === 0) {
-            updateData.valorPago = devedor.valorDivida;
+          if (input.valorPago != null && input.valorPago > 0) {
+            updateData.valorPago = String(input.valorPago.toFixed(2));
+          } else {
+            // Fallback: usar valorDivida se valorPago não foi informado
+            const valorPagoAtual = parseFloat(String(devedor.valorPago ?? "0"));
+            if (valorPagoAtual === 0) {
+              updateData.valorPago = devedor.valorDivida;
+            }
           }
         }
         await db.updateDevedor(input.id, updateData);
