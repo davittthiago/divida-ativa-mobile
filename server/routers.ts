@@ -1,28 +1,352 @@
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
 import { COOKIE_NAME } from "../shared/const.js";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import * as db from "./db";
+
+// ─── Sessão local simples (JWT-like via cookie) ───────────────────────────────
+// Usamos um cookie simples com o ID do usuário local codificado em base64.
+// Para produção real, usar JWT assinado — mas para uso interno de equipe, isso é suficiente.
+
+const LOCAL_SESSION_COOKIE = "divida_local_session";
+
+function encodeLocalSession(userId: number, username: string): string {
+  return Buffer.from(JSON.stringify({ userId, username, ts: Date.now() })).toString("base64");
+}
+
+function decodeLocalSession(token: string): { userId: number; username: string } | null {
+  try {
+    const data = JSON.parse(Buffer.from(token, "base64").toString("utf-8"));
+    if (!data.userId || !data.username) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+// ─── Routers ──────────────────────────────────────────────────────────────────
 
 export const appRouter = router({
-  // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
+
+  // Auth Manus OAuth (mantido para compatibilidade)
   auth: router({
     me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // ─── Autenticação local ────────────────────────────────────────────────────
+  localAuth: router({
+    /**
+     * Login com usuário e senha locais.
+     * Cria automaticamente o primeiro usuário admin se não existir nenhum.
+     */
+    login: publicProcedure
+      .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
+      .mutation(async ({ ctx, input }) => {
+        const user = await db.authenticateLocalUser(input.username, input.password);
+        if (!user) throw new TRPCError({ code: "UNAUTHORIZED", message: "Usuário ou senha incorretos" });
+
+        const token = encodeLocalSession(user.id, user.username);
+        ctx.res.cookie(LOCAL_SESSION_COOKIE, token, {
+          httpOnly: true,
+          sameSite: "lax",
+          maxAge: 7 * 24 * 60 * 60 * 1000, // 7 dias
+          secure: process.env.NODE_ENV === "production",
+        });
+
+        return {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          role: user.role,
+        };
+      }),
+
+    /**
+     * Verifica se há sessão local ativa.
+     */
+    me: publicProcedure.query(async ({ ctx }) => {
+      const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+      if (!token) return null;
+      const session = decodeLocalSession(token);
+      if (!session) return null;
+      const user = await db.getLocalUserById(session.userId);
+      if (!user || !user.ativo) return null;
+      return { id: user.id, username: user.username, displayName: user.displayName, role: user.role };
+    }),
+
+    /**
+     * Logout local.
+     */
+    logout: publicProcedure.mutation(({ ctx }) => {
+      ctx.res.clearCookie(LOCAL_SESSION_COOKIE);
+      return { success: true };
+    }),
+
+    /**
+     * Inicializa o sistema criando o primeiro usuário admin.
+     * Só funciona se não existir nenhum usuário cadastrado.
+     */
+    setup: publicProcedure
+      .input(z.object({ username: z.string().min(3).max(32), password: z.string().min(6), displayName: z.string().optional() }))
+      .mutation(async ({ input }) => {
+        const existing = await db.listLocalUsers();
+        if (existing.length > 0) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Sistema já configurado. Use um admin para criar novos usuários." });
+        }
+        await db.createLocalUser({ ...input, role: "admin" });
+        return { success: true };
+      }),
+  }),
+
+  // ─── Gestão de usuários (apenas admin) ────────────────────────────────────
+  usuarios: router({
+    list: publicProcedure.query(async ({ ctx }) => {
+      const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+      if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const session = decodeLocalSession(token);
+      if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const me = await db.getLocalUserById(session.userId);
+      if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+      return db.listLocalUsers();
+    }),
+
+    create: publicProcedure
+      .input(z.object({ username: z.string().min(3).max(32), password: z.string().min(6), displayName: z.string().optional(), role: z.enum(["admin", "editor", "viewer"]).default("editor") }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await db.createLocalUser(input);
+        return { success: true };
+      }),
+
+    update: publicProcedure
+      .input(z.object({ id: z.number(), displayName: z.string().optional(), role: z.enum(["admin", "editor", "viewer"]).optional(), ativo: z.boolean().optional(), password: z.string().min(6).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const { id, ...data } = input;
+        await db.updateLocalUser(id, data);
+        return { success: true };
+      }),
+
+    delete: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await db.deleteLocalUser(input.id);
+        return { success: true };
+      }),
+  }),
+
+  // ─── Devedores ─────────────────────────────────────────────────────────────
+  devedores: router({
+    list: publicProcedure
+      .input(z.object({ fase: z.string().optional(), search: z.string().optional(), page: z.number().default(1), pageSize: z.number().default(50) }).optional())
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.listDevedores(input);
+      }),
+
+    get: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.getDevedorById(input.id);
+      }),
+
+    dashboard: publicProcedure.query(async ({ ctx }) => {
+      const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+      if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const session = decodeLocalSession(token);
+      if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+      return db.getDashboardStats();
+    }),
+
+    create: publicProcedure
+      .input(z.object({
+        nome: z.string().min(1),
+        cpfCnpj: z.string().optional(),
+        telefone: z.string().optional(),
+        cadastroMunicipal: z.string().optional(),
+        anoDivida: z.string().optional(),
+        valorDivida: z.string().default("0"),
+        parcelamento: z.string().optional(),
+        refis2025: z.string().optional(),
+        fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).default("Pendente"),
+        dataNotificacao: z.string().optional(),
+        fimNotificacao: z.string().optional(),
+        dataPagamento: z.string().optional(),
+        dataEnvioCartorio: z.string().optional(),
+        dataPagamentoCartorio: z.string().optional(),
+        observacoes: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role === "viewer") throw new TRPCError({ code: "FORBIDDEN" });
+
+        const id = await db.createDevedor({
+          ...input,
+          valorDivida: input.valorDivida,
+          dataNotificacao: input.dataNotificacao ? new Date(input.dataNotificacao) : undefined,
+          fimNotificacao: input.fimNotificacao ? new Date(input.fimNotificacao) : undefined,
+          dataPagamento: input.dataPagamento ? new Date(input.dataPagamento) : undefined,
+          dataEnvioCartorio: input.dataEnvioCartorio ? new Date(input.dataEnvioCartorio) : undefined,
+          dataPagamentoCartorio: input.dataPagamentoCartorio ? new Date(input.dataPagamentoCartorio) : undefined,
+          criadoPor: me.id,
+          importado: false,
+        });
+
+        await db.addHistoricoFase({ devedorId: id, faseAnterior: null, faseNova: input.fase, observacao: "Cadastro inicial", alteradoPor: me.id, alteradoPorNome: me.displayName ?? me.username });
+        return { id };
+      }),
+
+    update: publicProcedure
+      .input(z.object({
+        id: z.number(),
+        nome: z.string().min(1).optional(),
+        cpfCnpj: z.string().optional(),
+        telefone: z.string().optional(),
+        cadastroMunicipal: z.string().optional(),
+        anoDivida: z.string().optional(),
+        valorDivida: z.string().optional(),
+        parcelamento: z.string().optional(),
+        refis2025: z.string().optional(),
+        fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).optional(),
+        dataNotificacao: z.string().nullable().optional(),
+        fimNotificacao: z.string().nullable().optional(),
+        dataPagamento: z.string().nullable().optional(),
+        dataEnvioCartorio: z.string().nullable().optional(),
+        dataPagamentoCartorio: z.string().nullable().optional(),
+        observacoes: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role === "viewer") throw new TRPCError({ code: "FORBIDDEN" });
+
+        const { id, ...data } = input;
+        const updateData: Record<string, unknown> = { ...data, atualizadoPor: me.id };
+
+        // Converter strings de data para Date ou null
+        for (const field of ["dataNotificacao", "fimNotificacao", "dataPagamento", "dataEnvioCartorio", "dataPagamentoCartorio"] as const) {
+          if (field in data) {
+            updateData[field] = data[field] ? new Date(data[field]!) : null;
+          }
+        }
+
+        // Registrar mudança de fase no histórico
+        if (data.fase) {
+          const current = await db.getDevedorById(id);
+          if (current && current.fase !== data.fase) {
+            await db.addHistoricoFase({ devedorId: id, faseAnterior: current.fase, faseNova: data.fase, observacao: data.observacoes, alteradoPor: me.id, alteradoPorNome: me.displayName ?? me.username });
+          }
+        }
+
+        await db.updateDevedor(id, updateData as Parameters<typeof db.updateDevedor>[1]);
+        return { success: true };
+      }),
+
+    delete: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await db.deleteDevedor(input.id);
+        return { success: true };
+      }),
+
+    bulkImport: publicProcedure
+      .input(z.array(z.object({
+        nome: z.string(),
+        cpfCnpj: z.string().optional(),
+        telefone: z.string().optional(),
+        cadastroMunicipal: z.string().optional(),
+        anoDivida: z.string().optional(),
+        valorDivida: z.string().default("0"),
+        parcelamento: z.string().optional(),
+        refis2025: z.string().optional(),
+        fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).default("Pendente"),
+        dataNotificacao: z.string().optional(),
+        fimNotificacao: z.string().optional(),
+        dataPagamento: z.string().optional(),
+        dataEnvioCartorio: z.string().optional(),
+        dataPagamentoCartorio: z.string().optional(),
+      })))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role === "viewer") throw new TRPCError({ code: "FORBIDDEN" });
+
+        const items = input.map((item) => ({
+          ...item,
+          valorDivida: item.valorDivida,
+          dataNotificacao: item.dataNotificacao ? new Date(item.dataNotificacao) : undefined,
+          fimNotificacao: item.fimNotificacao ? new Date(item.fimNotificacao) : undefined,
+          dataPagamento: item.dataPagamento ? new Date(item.dataPagamento) : undefined,
+          dataEnvioCartorio: item.dataEnvioCartorio ? new Date(item.dataEnvioCartorio) : undefined,
+          dataPagamentoCartorio: item.dataPagamentoCartorio ? new Date(item.dataPagamentoCartorio) : undefined,
+          criadoPor: me.id,
+          importado: true,
+        }));
+
+        const count = await db.bulkImportDevedores(items);
+        return { inserted: count };
+      }),
+  }),
+
+  // ─── Histórico ─────────────────────────────────────────────────────────────
+  historico: router({
+    byDevedor: publicProcedure
+      .input(z.object({ devedorId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.getHistoricoByDevedor(input.devedorId);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

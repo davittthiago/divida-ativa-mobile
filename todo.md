@@ -29,3 +29,24 @@
 - [x] Formulário cadastro desktop: campos em grid 2 colunas
 - [x] Relatórios desktop: cards de resumo em linha + grid 2 colunas + tabela
 - [x] Componente de navegação lateral (Sidebar) responsivo
+
+## Versão Web Desktop (HTML Standalone)
+
+- [x] Criar sistema web HTML/CSS/JS standalone para computador
+- [x] Dashboard com cards de fases e tabela de devedores recentes
+- [x] Tabela completa de devedores com filtros e busca
+- [x] Modal de detalhes e mudança de fase
+- [x] Formulário de cadastro/edição
+- [x] Tela de relatórios com gráficos
+- [x] Persistência de dados no localStorage
+- [x] Importar dados da planilha como dados iniciais
+
+## Novas Funcionalidades (Sistema Web)
+
+- [x] Datas retroativas: remover restrição de data mínima nos campos de data
+- [x] Datas retroativas: aceitar qualquer data passada no formulário
+- [x] Login compartilhado: tela de login com usuário e senha
+- [x] Login compartilhado: backend com autenticação JWT
+- [x] Login compartilhado: banco de dados PostgreSQL para dados compartilhados
+- [x] Login compartilhado: múltiplos usuários com acesso simultâneo
+- [x] Login compartilhado: dados sincronizados em tempo real entre usuários

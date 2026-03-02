@@ -1,11 +1,21 @@
-import { eq } from "drizzle-orm";
+import crypto from "crypto";
+import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import {
+  Devedor,
+  InsertDevedor,
+  InsertHistoricoFase,
+  InsertLocalUser,
+  InsertUser,
+  devedores,
+  historicoFases,
+  localUsers,
+  users,
+} from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -18,26 +28,18 @@ export async function getDb() {
   return _db;
 }
 
-export async function upsertUser(user: InsertUser): Promise<void> {
-  if (!user.openId) {
-    throw new Error("User openId is required for upsert");
-  }
+// ─── Manus OAuth users ────────────────────────────────────────────────────────
 
+export async function upsertUser(user: InsertUser): Promise<void> {
+  if (!user.openId) throw new Error("User openId is required for upsert");
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot upsert user: database not available");
-    return;
-  }
+  if (!db) { console.warn("[Database] Cannot upsert user: database not available"); return; }
 
   try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
+    const values: InsertUser = { openId: user.openId };
     const updateSet: Record<string, unknown> = {};
-
     const textFields = ["name", "email", "loginMethod"] as const;
     type TextField = (typeof textFields)[number];
-
     const assignNullable = (field: TextField) => {
       const value = user[field];
       if (value === undefined) return;
@@ -45,32 +47,13 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values[field] = normalized;
       updateSet[field] = normalized;
     };
-
     textFields.forEach(assignNullable);
-
-    if (user.lastSignedIn !== undefined) {
-      values.lastSignedIn = user.lastSignedIn;
-      updateSet.lastSignedIn = user.lastSignedIn;
-    }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = "admin";
-      updateSet.role = "admin";
-    }
-
-    if (!values.lastSignedIn) {
-      values.lastSignedIn = new Date();
-    }
-
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
-
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
-      set: updateSet,
-    });
+    if (user.lastSignedIn !== undefined) { values.lastSignedIn = user.lastSignedIn; updateSet.lastSignedIn = user.lastSignedIn; }
+    if (user.role !== undefined) { values.role = user.role; updateSet.role = user.role; }
+    else if (user.openId === ENV.ownerOpenId) { values.role = "admin"; updateSet.role = "admin"; }
+    if (!values.lastSignedIn) values.lastSignedIn = new Date();
+    if (Object.keys(updateSet).length === 0) updateSet.lastSignedIn = new Date();
+    await db.insert(users).values(values).onDuplicateKeyUpdate({ set: updateSet });
   } catch (error) {
     console.error("[Database] Failed to upsert user:", error);
     throw error;
@@ -79,14 +62,185 @@ export async function upsertUser(user: InsertUser): Promise<void> {
 
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot get user: database not available");
-    return undefined;
-  }
-
+  if (!db) return undefined;
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
-
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ─── Usuários locais (login compartilhado) ────────────────────────────────────
+
+function hashPassword(password: string): string {
+  return crypto.createHash("sha256").update(password + "divida_ativa_salt_2025").digest("hex");
+}
+
+export async function createLocalUser(data: { username: string; password: string; displayName?: string; role?: "admin" | "editor" | "viewer" }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const passwordHash = hashPassword(data.password);
+  await db.insert(localUsers).values({
+    username: data.username.toLowerCase().trim(),
+    passwordHash,
+    displayName: data.displayName ?? data.username,
+    role: data.role ?? "editor",
+    ativo: true,
+  });
+}
+
+export async function authenticateLocalUser(username: string, password: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const passwordHash = hashPassword(password);
+  const result = await db
+    .select()
+    .from(localUsers)
+    .where(and(eq(localUsers.username, username.toLowerCase().trim()), eq(localUsers.passwordHash, passwordHash), eq(localUsers.ativo, true)))
+    .limit(1);
+  if (result.length === 0) return null;
+  const user = result[0];
+  // Atualizar último login
+  await db.update(localUsers).set({ lastLoginAt: new Date() }).where(eq(localUsers.id, user.id));
+  return user;
+}
+
+export async function getLocalUserById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(localUsers).where(eq(localUsers.id, id)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function listLocalUsers() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: localUsers.id,
+    username: localUsers.username,
+    displayName: localUsers.displayName,
+    role: localUsers.role,
+    ativo: localUsers.ativo,
+    createdAt: localUsers.createdAt,
+    lastLoginAt: localUsers.lastLoginAt,
+  }).from(localUsers).orderBy(localUsers.username);
+}
+
+export async function updateLocalUser(id: number, data: { displayName?: string; role?: "admin" | "editor" | "viewer"; ativo?: boolean; password?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const updateData: Partial<InsertLocalUser> = {};
+  if (data.displayName !== undefined) updateData.displayName = data.displayName;
+  if (data.role !== undefined) updateData.role = data.role;
+  if (data.ativo !== undefined) updateData.ativo = data.ativo;
+  if (data.password !== undefined) updateData.passwordHash = hashPassword(data.password);
+  if (Object.keys(updateData).length > 0) {
+    await db.update(localUsers).set(updateData).where(eq(localUsers.id, id));
+  }
+}
+
+export async function deleteLocalUser(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(localUsers).where(eq(localUsers.id, id));
+}
+
+export async function countAdminUsers() {
+  const db = await getDb();
+  if (!db) return 0;
+  const result = await db.select({ count: sql<number>`count(*)` }).from(localUsers).where(and(eq(localUsers.role, "admin"), eq(localUsers.ativo, true)));
+  return Number(result[0]?.count ?? 0);
+}
+
+// ─── Devedores ────────────────────────────────────────────────────────────────
+
+export async function listDevedores(opts?: { fase?: string; search?: string; page?: number; pageSize?: number }) {
+  const db = await getDb();
+  if (!db) return { data: [], total: 0 };
+  const page = opts?.page ?? 1;
+  const pageSize = opts?.pageSize ?? 50;
+  const offset = (page - 1) * pageSize;
+
+  const conditions = [];
+  if (opts?.fase && opts.fase !== "Todos") {
+    conditions.push(eq(devedores.fase, opts.fase as Devedor["fase"]));
+  }
+  if (opts?.search) {
+    const term = `%${opts.search}%`;
+    conditions.push(or(like(devedores.nome, term), like(devedores.cpfCnpj, term)));
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [data, countResult] = await Promise.all([
+    db.select().from(devedores).where(whereClause).orderBy(devedores.nome).limit(pageSize).offset(offset),
+    db.select({ count: sql<number>`count(*)` }).from(devedores).where(whereClause),
+  ]);
+
+  return { data, total: Number(countResult[0]?.count ?? 0) };
+}
+
+export async function getDevedorById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(devedores).where(eq(devedores.id, id)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function createDevedor(data: InsertDevedor) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(devedores).values(data);
+  return result[0].insertId;
+}
+
+export async function updateDevedor(id: number, data: Partial<InsertDevedor>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(devedores).set(data).where(eq(devedores.id, id));
+}
+
+export async function deleteDevedor(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(devedores).where(eq(devedores.id, id));
+}
+
+export async function bulkImportDevedores(items: InsertDevedor[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  // Inserir em lotes de 100
+  const batchSize = 100;
+  let inserted = 0;
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize);
+    await db.insert(devedores).values(batch);
+    inserted += batch.length;
+  }
+  return inserted;
+}
+
+export async function getDashboardStats() {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db
+    .select({
+      fase: devedores.fase,
+      count: sql<number>`count(*)`,
+      total: sql<number>`sum(valorDivida)`,
+    })
+    .from(devedores)
+    .groupBy(devedores.fase);
+  return result;
+}
+
+// ─── Histórico de fases ───────────────────────────────────────────────────────
+
+export async function addHistoricoFase(data: InsertHistoricoFase) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(historicoFases).values(data);
+}
+
+export async function getHistoricoByDevedor(devedorId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(historicoFases).where(eq(historicoFases.devedorId, devedorId)).orderBy(desc(historicoFases.createdAt));
+}
