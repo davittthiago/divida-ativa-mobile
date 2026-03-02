@@ -53,4 +53,18 @@
 
 ## Correções
 
-- [ ] Corrigir tela de login: mostrar formulário de cadastro do primeiro acesso corretamente
+- [x] Corrigir tela de login: mostrar formulário de cadastro do primeiro acesso corretamente
+
+## Novas Funcionalidades — Fase 3
+
+- [x] Campo tipo de dívida: IPTU, Taxa de Lixo, Horas Máquinas, ISS, Outras
+- [x] Schema banco: adicionar coluna tipoDivida na tabela devedores
+- [x] Backend: endpoint de arrecadação por ano (total pessoas pagas, total valor)
+- [x] Aba Arrecadação: tabela por ano com total de pessoas e valor arrecadado
+- [x] Aba Arrecadação: atualiza automaticamente conforme pagamentos registrados no sistema
+- [x] Impressão de relatórios: botão Imprimir em todas as telas de relatório
+- [x] Impressão: layout CSS otimizado para impressão (print media query)
+- [x] Importação inteligente de Excel: não duplicar credores já existentes
+- [x] Importação inteligente: preservar fase, histórico e dados de quem já pagou/foi notificado
+- [x] Importação inteligente: acrescentar apenas novas dívidas/credores não existentes
+- [x] Importação: campo para upload de arquivo .xls/.xlsx diretamente no navegador

@@ -77,6 +77,16 @@ export const devedores = mysqlTable("devedores", {
   dataPagamento: date("dataPagamento"),
   dataEnvioCartorio: date("dataEnvioCartorio"),
   dataPagamentoCartorio: date("dataPagamentoCartorio"),
+  // Tipo de dívida
+  tipoDivida: mysqlEnum("tipoDivida", [
+    "IPTU",
+    "Taxa de Lixo",
+    "Horas Máquinas",
+    "ISS",
+    "Outras",
+  ]).default("Outras"),
+  // Valor efetivamente pago (para arrecadação)
+  valorPago: decimal("valorPago", { precision: 15, scale: 2 }).default("0.00"),
   observacoes: text("observacoes"),
   // Controle
   importado: boolean("importado").default(false).notNull(),

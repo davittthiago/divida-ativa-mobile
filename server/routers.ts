@@ -208,6 +208,8 @@ export const appRouter = router({
         parcelamento: z.string().optional(),
         refis2025: z.string().optional(),
         fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).default("Pendente"),
+        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).optional(),
+        valorPago: z.string().optional(),
         dataNotificacao: z.string().optional(),
         fimNotificacao: z.string().optional(),
         dataPagamento: z.string().optional(),
@@ -226,6 +228,7 @@ export const appRouter = router({
         const id = await db.createDevedor({
           ...input,
           valorDivida: input.valorDivida,
+          valorPago: input.valorPago ?? "0",
           dataNotificacao: input.dataNotificacao ? new Date(input.dataNotificacao) : undefined,
           fimNotificacao: input.fimNotificacao ? new Date(input.fimNotificacao) : undefined,
           dataPagamento: input.dataPagamento ? new Date(input.dataPagamento) : undefined,
@@ -251,6 +254,8 @@ export const appRouter = router({
         parcelamento: z.string().optional(),
         refis2025: z.string().optional(),
         fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).optional(),
+        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).nullable().optional(),
+        valorPago: z.string().nullable().optional(),
         dataNotificacao: z.string().nullable().optional(),
         fimNotificacao: z.string().nullable().optional(),
         dataPagamento: z.string().nullable().optional(),
@@ -312,6 +317,7 @@ export const appRouter = router({
         parcelamento: z.string().optional(),
         refis2025: z.string().optional(),
         fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).default("Pendente"),
+        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).optional(),
         dataNotificacao: z.string().optional(),
         fimNotificacao: z.string().optional(),
         dataPagamento: z.string().optional(),
@@ -341,6 +347,54 @@ export const appRouter = router({
         const count = await db.bulkImportDevedores(items);
         return { inserted: count };
       }),
+
+    /**
+     * Importação inteligente: não duplica credores existentes (por CPF/CNPJ ou nome),
+     * preserva fase e histórico, apenas acrescenta novos.
+     */
+    smartImport: publicProcedure
+      .input(z.array(z.object({
+        nome: z.string(),
+        cpfCnpj: z.string().optional(),
+        cadastroMunicipal: z.string().optional(),
+        anoDivida: z.string().optional(),
+        valorDivida: z.string().default("0"),
+        parcelamento: z.string().optional(),
+        refis2025: z.string().optional(),
+        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).optional(),
+      })))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role === "viewer") throw new TRPCError({ code: "FORBIDDEN" });
+
+        return db.smartImportDevedores(input, me.id);
+      }),
+
+    /**
+     * Arrecadação por ano: total de pessoas pagas e valor arrecadado por ano de dívida.
+     */
+    arrecadacaoPorAno: publicProcedure.query(async ({ ctx }) => {
+      const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+      if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const session = decodeLocalSession(token);
+      if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+      return db.getArrecadacaoPorAno();
+    }),
+
+    /**
+     * Arrecadação por tipo de dívida.
+     */
+    arrecadacaoPorTipo: publicProcedure.query(async ({ ctx }) => {
+      const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+      if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const session = decodeLocalSession(token);
+      if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+      return db.getArrecadacaoPorTipo();
+    }),
   }),
 
   // ─── Histórico ─────────────────────────────────────────────────────────────

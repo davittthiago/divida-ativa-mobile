@@ -231,6 +231,146 @@ export async function getDashboardStats() {
   return result;
 }
 
+// ─── Importação inteligente ─────────────────────────────────────────────────────
+
+/**
+ * Importa devedores de um novo Excel sem duplicar credores já existentes.
+ * Regras:
+ * - Se CPF/CNPJ já existe no banco: ignora (preserva fase e histórico)
+ * - Se não existe: insere como novo devedor na fase Pendente
+ * Retorna: { inserted, skipped, total }
+ */
+export async function smartImportDevedores(
+  items: Array<{
+    nome: string;
+    cpfCnpj?: string;
+    cadastroMunicipal?: string;
+    anoDivida?: string;
+    valorDivida?: string;
+    parcelamento?: string;
+    refis2025?: string;
+    tipoDivida?: "IPTU" | "Taxa de Lixo" | "Horas Máquinas" | "ISS" | "Outras";
+  }>,
+  criadoPor: number
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  // Buscar todos os CPF/CNPJs existentes no banco
+  const existentes = await db.select({ cpfCnpj: devedores.cpfCnpj, nome: devedores.nome }).from(devedores);
+  const cpfCnpjSet = new Set(existentes.map((e) => (e.cpfCnpj ?? "").trim().replace(/\D/g, "")));
+  const nomeSet = new Set(existentes.map((e) => (e.nome ?? "").trim().toLowerCase()));
+
+  const novos: InsertDevedor[] = [];
+  let skipped = 0;
+
+  for (const item of items) {
+    const cpfCnpjNorm = (item.cpfCnpj ?? "").trim().replace(/\D/g, "");
+    const nomeNorm = (item.nome ?? "").trim().toLowerCase();
+
+    // Verificar duplicata por CPF/CNPJ (se tiver) ou por nome exato
+    const isDuplicate =
+      (cpfCnpjNorm.length > 0 && cpfCnpjSet.has(cpfCnpjNorm)) ||
+      (cpfCnpjNorm.length === 0 && nomeSet.has(nomeNorm));
+
+    if (isDuplicate) {
+      skipped++;
+      continue;
+    }
+
+    novos.push({
+      nome: item.nome,
+      cpfCnpj: item.cpfCnpj,
+      cadastroMunicipal: item.cadastroMunicipal,
+      anoDivida: item.anoDivida,
+      valorDivida: item.valorDivida ?? "0",
+      parcelamento: item.parcelamento,
+      refis2025: item.refis2025,
+      tipoDivida: item.tipoDivida,
+      fase: "Pendente",
+      importado: true,
+      criadoPor,
+    });
+
+    // Adicionar ao set para evitar duplicatas dentro do próprio arquivo
+    if (cpfCnpjNorm.length > 0) cpfCnpjSet.add(cpfCnpjNorm);
+    else nomeSet.add(nomeNorm);
+  }
+
+  // Inserir em lotes de 100
+  let inserted = 0;
+  const batchSize = 100;
+  for (let i = 0; i < novos.length; i += batchSize) {
+    const batch = novos.slice(i, i + batchSize);
+    await db.insert(devedores).values(batch);
+    inserted += batch.length;
+  }
+
+  return { inserted, skipped, total: items.length };
+}
+
+// ─── Arrecadação ──────────────────────────────────────────────────────────────
+
+/**
+ * Retorna arrecadação por ano de dívida:
+ * - Total de pessoas que pagaram (fase = Pago)
+ * - Valor total da dívida dessas pessoas
+ * - Valor efetivamente pago (valorPago)
+ */
+export async function getArrecadacaoPorAno() {
+  const db = await getDb();
+  if (!db) return [];
+
+  // Todos os anos distintos
+  const result = await db
+    .select({
+      anoDivida: devedores.anoDivida,
+      totalPessoas: sql<number>`count(*)`,
+      totalValorDivida: sql<number>`sum(valorDivida)`,
+      pessoasPagas: sql<number>`sum(case when fase = 'Pago' then 1 else 0 end)`,
+      valorArrecadado: sql<number>`sum(case when fase = 'Pago' then coalesce(valorPago, valorDivida) else 0 end)`,
+    })
+    .from(devedores)
+    .groupBy(devedores.anoDivida)
+    .orderBy(devedores.anoDivida);
+
+  return result.map((r) => ({
+    ano: r.anoDivida ?? "Sem ano",
+    totalPessoas: Number(r.totalPessoas),
+    totalValorDivida: Number(r.totalValorDivida ?? 0),
+    pessoasPagas: Number(r.pessoasPagas ?? 0),
+    valorArrecadado: Number(r.valorArrecadado ?? 0),
+  }));
+}
+
+/**
+ * Retorna arrecadação por tipo de dívida.
+ */
+export async function getArrecadacaoPorTipo() {
+  const db = await getDb();
+  if (!db) return [];
+
+  const result = await db
+    .select({
+      tipoDivida: devedores.tipoDivida,
+      totalPessoas: sql<number>`count(*)`,
+      totalValorDivida: sql<number>`sum(valorDivida)`,
+      pessoasPagas: sql<number>`sum(case when fase = 'Pago' then 1 else 0 end)`,
+      valorArrecadado: sql<number>`sum(case when fase = 'Pago' then coalesce(valorPago, valorDivida) else 0 end)`,
+    })
+    .from(devedores)
+    .groupBy(devedores.tipoDivida)
+    .orderBy(devedores.tipoDivida);
+
+  return result.map((r) => ({
+    tipo: r.tipoDivida ?? "Outras",
+    totalPessoas: Number(r.totalPessoas),
+    totalValorDivida: Number(r.totalValorDivida ?? 0),
+    pessoasPagas: Number(r.pessoasPagas ?? 0),
+    valorArrecadado: Number(r.valorArrecadado ?? 0),
+  }));
+}
+
 // ─── Histórico de fases ───────────────────────────────────────────────────────
 
 export async function addHistoricoFase(data: InsertHistoricoFase) {
