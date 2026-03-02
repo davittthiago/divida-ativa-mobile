@@ -52,6 +52,10 @@ const MAPPING = {
   "checkmark": "check",
   "star.fill": "star",
   "star": "star-border",
+  "building.columns.fill": "account-balance",
+  "arrow.clockwise": "refresh",
+  "doc.on.doc": "content-copy",
+  "square.and.pencil": "edit-note",
 } as unknown as IconMapping;
 
 export function IconSymbol({

@@ -19,3 +19,13 @@
 - [x] Configurar ícones da tab bar
 - [x] Gerar logo do aplicativo
 - [x] Configurar branding no app.config.ts
+
+## Adaptação Desktop/Web
+
+- [x] Layout responsivo com sidebar para desktop (>= 768px) e tab bar para mobile
+- [x] Dashboard desktop: cards em grid 3 colunas + tabela de devedores recentes
+- [x] Lista de devedores desktop: tabela com colunas ordenáveis
+- [x] Tela detalhes desktop: layout em 2 colunas (dados + painel de fase)
+- [x] Formulário cadastro desktop: campos em grid 2 colunas
+- [x] Relatórios desktop: cards de resumo em linha + grid 2 colunas + tabela
+- [x] Componente de navegação lateral (Sidebar) responsivo

@@ -8,6 +8,7 @@ import {
   Alert,
   Modal,
   TextInput,
+  Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/screen-container';
@@ -16,6 +17,7 @@ import { FaseBadge } from '@/components/FaseBadge';
 import { FaseDevedor, FASES_CONFIG, formatarValor, formatarCpfCnpj } from '@/types/divida';
 import { useColors } from '@/hooks/use-colors';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 
 const FASES_ORDEM: FaseDevedor[] = ['pendente', 'notificado', 'parcelamento', 'pago', 'juridico', 'protestado'];
 
@@ -29,11 +31,11 @@ function formatDate(dateStr?: string | null): string {
   }
 }
 
-function InfoRow({ label, value, color }: { label: string; value: string; color: string }) {
+function InfoRow({ label, value, foreground, muted }: { label: string; value: string; foreground: string; muted: string }) {
   return (
     <View style={styles.infoRow}>
-      <Text style={[styles.infoLabel, { color }]}>{label}</Text>
-      <Text style={[styles.infoValue, { color }]}>{value || '—'}</Text>
+      <Text style={[styles.infoLabel, { color: muted }]}>{label}</Text>
+      <Text style={[styles.infoValue, { color: foreground }]}>{value || '—'}</Text>
     </View>
   );
 }
@@ -43,6 +45,9 @@ export default function DevedorDetailScreen() {
   const { devedores, mudarFase, excluirDevedor } = useDevedores();
   const colors = useColors();
   const router = useRouter();
+  const { isDesktop } = useBreakpoint();
+  const isDesktopWeb = Platform.OS === 'web' && isDesktop;
+
   const [modalVisible, setModalVisible] = useState(false);
   const [observacao, setObservacao] = useState('');
   const [faseSelecionada, setFaseSelecionada] = useState<FaseDevedor | null>(null);
@@ -88,208 +93,226 @@ export default function DevedorDetailScreen() {
     );
   };
 
+  // Painel de mudança de fase (usado em modal no mobile, em coluna no desktop)
+  const FasePanel = () => (
+    <View style={[styles.fasePanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text style={[styles.fasePanelTitle, { color: colors.foreground }]}>Mudar Fase</Text>
+      <Text style={[styles.fasePanelSub, { color: colors.muted }]}>
+        Fase atual: <Text style={{ fontWeight: '600' }}>{FASES_CONFIG[devedor.fase].label}</Text>
+      </Text>
+      {FASES_ORDEM.map((fase) => {
+        const config = FASES_CONFIG[fase];
+        const isAtual = fase === devedor.fase;
+        const isSelecionada = fase === faseSelecionada;
+        return (
+          <TouchableOpacity
+            key={fase}
+            style={[
+              styles.faseOption,
+              {
+                backgroundColor: isSelecionada ? config.color + '22' : isAtual ? colors.border + '80' : 'transparent',
+                borderColor: isSelecionada ? config.color : colors.border,
+              },
+            ]}
+            onPress={() => setFaseSelecionada(fase)}
+            disabled={isAtual}
+          >
+            <View style={[styles.faseOptionDot, { backgroundColor: config.color }]} />
+            <Text style={[styles.faseOptionLabel, { color: isAtual ? colors.muted : colors.foreground }]}>
+              {config.label}
+            </Text>
+            {isAtual && <Text style={[styles.faseAtualTag, { color: colors.muted }]}>(atual)</Text>}
+            {isSelecionada && <IconSymbol name="checkmark.circle.fill" size={18} color={config.color} />}
+          </TouchableOpacity>
+        );
+      })}
+      {faseSelecionada && (
+        <TextInput
+          style={[styles.obsInput, { borderColor: colors.border, color: colors.foreground, backgroundColor: colors.background }]}
+          placeholder="Observação (opcional)"
+          placeholderTextColor={colors.muted}
+          value={observacao}
+          onChangeText={setObservacao}
+          multiline
+          numberOfLines={2}
+        />
+      )}
+      <TouchableOpacity
+        style={[styles.confirmarBtn, { backgroundColor: faseSelecionada ? colors.primary : colors.border }]}
+        onPress={confirmarMudancaFase}
+        disabled={!faseSelecionada}
+      >
+        <Text style={[styles.confirmarBtnText, { color: faseSelecionada ? '#fff' : colors.muted }]}>
+          Confirmar Mudança
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  // Coluna esquerda: dados do devedor
+  const DadosDevedor = () => (
+    <>
+      {/* Nome e Fase */}
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.nome, { color: colors.foreground }]}>{devedor.nome}</Text>
+        <FaseBadge fase={devedor.fase} size="lg" />
+      </View>
+
+      {/* Dados Pessoais */}
+      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Dados Pessoais</Text>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <InfoRow label="CPF/CNPJ" value={formatarCpfCnpj(devedor.cpfCnpj)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Telefone" value={devedor.telefone || '—'} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Cad. Municipal" value={devedor.cadastroMunicipal || '—'} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Ano da Dívida" value={devedor.anoDivida || '—'} foreground={colors.foreground} muted={colors.muted} />
+      </View>
+
+      {/* Dados Financeiros */}
+      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Dados Financeiros</Text>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={styles.valorDestaque}>
+          <Text style={[styles.valorLabel, { color: colors.muted }]}>Valor da Dívida</Text>
+          <Text style={[styles.valorNum, { color: colors.primary }]}>{formatarValor(devedor.valor)}</Text>
+        </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Parcelamento" value={devedor.parcelamento || '—'} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Refis 2025" value={devedor.refis2025 || '—'} foreground={colors.foreground} muted={colors.muted} />
+      </View>
+
+      {/* Datas */}
+      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Datas</Text>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <InfoRow label="Notificação" value={formatDate(devedor.dataNotificacao)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Fim da Notificação" value={formatDate(devedor.dataFimNotificacao)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Pagamento (Notif.)" value={formatDate(devedor.dataPagamentoNotificacao)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Envio ao Cartório" value={formatDate(devedor.dataEnvioCartorio)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Pagamento (Cartório)" value={formatDate(devedor.dataPagamentoCartorio)} foreground={colors.foreground} muted={colors.muted} />
+      </View>
+
+      {/* Histórico de Fases */}
+      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Histórico de Fases</Text>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {[...devedor.historicoFases].reverse().map((h, idx) => {
+          const config = FASES_CONFIG[h.fase];
+          return (
+            <View key={idx} style={[styles.historicoItem, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+              <View style={[styles.historicoDot, { backgroundColor: config.color }]} />
+              <View style={styles.historicoInfo}>
+                <Text style={[styles.historicoFase, { color: config.color }]}>{config.label}</Text>
+                <Text style={[styles.historicoData, { color: colors.muted }]}>
+                  {new Date(h.data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </Text>
+                {h.observacao && (
+                  <Text style={[styles.historicoObs, { color: colors.muted }]}>{h.observacao}</Text>
+                )}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </>
+  );
+
   return (
     <ScreenContainer>
       {/* Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { borderBottomColor: colors.border }, isDesktopWeb && styles.headerDesktop]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <IconSymbol name="chevron.left" size={24} color={colors.primary} />
+          {isDesktopWeb && <Text style={[styles.backLabel, { color: colors.primary }]}>Voltar</Text>}
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]} numberOfLines={1}>
-          Detalhes
+        <Text style={[styles.headerTitle, { color: colors.foreground }, isDesktopWeb && styles.headerTitleDesktop]} numberOfLines={1}>
+          {isDesktopWeb ? devedor.nome : 'Detalhes'}
         </Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
             onPress={() => router.push({ pathname: '/cadastro' as never, params: { id: devedor.id } })}
-            style={styles.iconBtn}
+            style={[styles.iconBtn, isDesktopWeb && styles.iconBtnDesktop, isDesktopWeb && { borderColor: colors.border }]}
           >
-            <IconSymbol name="pencil" size={22} color={colors.primary} />
+            <IconSymbol name="pencil" size={18} color={colors.primary} />
+            {isDesktopWeb && <Text style={[styles.iconBtnLabel, { color: colors.primary }]}>Editar</Text>}
           </TouchableOpacity>
-          <TouchableOpacity onPress={confirmarExclusao} style={styles.iconBtn}>
-            <IconSymbol name="trash" size={22} color={colors.error} />
+          <TouchableOpacity
+            onPress={confirmarExclusao}
+            style={[styles.iconBtn, isDesktopWeb && styles.iconBtnDesktop, isDesktopWeb && { borderColor: colors.error + '60' }]}
+          >
+            <IconSymbol name="trash" size={18} color={colors.error} />
+            {isDesktopWeb && <Text style={[styles.iconBtnLabel, { color: colors.error }]}>Excluir</Text>}
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Nome e Fase */}
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.nome, { color: colors.foreground }]}>{devedor.nome}</Text>
-          <FaseBadge fase={devedor.fase} size="lg" />
-        </View>
-
-        {/* Botão Mudar Fase */}
-        <TouchableOpacity
-          style={[styles.mudarFaseBtn, { backgroundColor: colors.primary }]}
-          onPress={() => setModalVisible(true)}
-        >
-          <IconSymbol name="arrow.up.arrow.down" size={18} color="#fff" />
-          <Text style={styles.mudarFaseBtnText}>Mudar Fase</Text>
-        </TouchableOpacity>
-
-        {/* Dados Pessoais */}
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Dados Pessoais</Text>
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <InfoRow label="CPF/CNPJ" value={formatarCpfCnpj(devedor.cpfCnpj)} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Telefone" value={devedor.telefone || '—'} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Cad. Municipal" value={devedor.cadastroMunicipal || '—'} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Ano da Dívida" value={devedor.anoDivida || '—'} color={colors.foreground} />
-        </View>
-
-        {/* Dados Financeiros */}
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Dados Financeiros</Text>
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.valorDestaque}>
-            <Text style={[styles.valorLabel, { color: colors.muted }]}>Valor da Dívida</Text>
-            <Text style={[styles.valorNum, { color: colors.primary }]}>
-              {formatarValor(devedor.valor)}
-            </Text>
-          </View>
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Parcelamento" value={devedor.parcelamento || '—'} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Refis 2025" value={devedor.refis2025 || '—'} color={colors.foreground} />
-        </View>
-
-        {/* Datas */}
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Datas</Text>
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <InfoRow label="Notificação" value={formatDate(devedor.dataNotificacao)} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Fim da Notificação" value={formatDate(devedor.dataFimNotificacao)} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Pagamento (Notif.)" value={formatDate(devedor.dataPagamentoNotificacao)} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Envio ao Cartório" value={formatDate(devedor.dataEnvioCartorio)} color={colors.foreground} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <InfoRow label="Pagamento (Cartório)" value={formatDate(devedor.dataPagamentoCartorio)} color={colors.foreground} />
-        </View>
-
-        {/* Histórico de Fases */}
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Histórico de Fases</Text>
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {[...devedor.historicoFases].reverse().map((h, idx) => {
-            const config = FASES_CONFIG[h.fase];
-            return (
-              <View key={idx} style={[styles.historicoItem, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
-                <View style={[styles.historicoDot, { backgroundColor: config.color }]} />
-                <View style={styles.historicoInfo}>
-                  <Text style={[styles.historicoFase, { color: config.color }]}>
-                    {config.label}
-                  </Text>
-                  <Text style={[styles.historicoData, { color: colors.muted }]}>
-                    {new Date(h.data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                  </Text>
-                  {h.observacao && (
-                    <Text style={[styles.historicoObs, { color: colors.muted }]}>{h.observacao}</Text>
-                  )}
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
-        <View style={styles.bottomSpace} />
-      </ScrollView>
-
-      {/* Modal Mudar Fase */}
-      <Modal
-        visible={modalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setModalVisible(false)}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            style={[styles.modalSheet, { backgroundColor: colors.surface }]}
+      {isDesktopWeb ? (
+        // Desktop: 2 colunas
+        <View style={styles.desktopContainer}>
+          {/* Coluna esquerda: dados */}
+          <ScrollView
+            style={styles.desktopLeft}
+            contentContainerStyle={styles.desktopLeftContent}
+            showsVerticalScrollIndicator={false}
           >
-            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              Mudar Fase
-            </Text>
-            <Text style={[styles.modalSub, { color: colors.muted }]}>
-              Fase atual: {FASES_CONFIG[devedor.fase].label}
-            </Text>
+            <DadosDevedor />
+            <View style={styles.bottomSpace} />
+          </ScrollView>
 
-            {FASES_ORDEM.map((fase) => {
-              const config = FASES_CONFIG[fase];
-              const isAtual = fase === devedor.fase;
-              const isSelecionada = fase === faseSelecionada;
-              return (
-                <TouchableOpacity
-                  key={fase}
-                  style={[
-                    styles.faseOption,
-                    {
-                      backgroundColor: isSelecionada
-                        ? config.color + '22'
-                        : isAtual
-                        ? colors.border
-                        : 'transparent',
-                      borderColor: isSelecionada ? config.color : colors.border,
-                    },
-                  ]}
-                  onPress={() => setFaseSelecionada(fase)}
-                  disabled={isAtual}
-                >
-                  <View style={[styles.faseOptionDot, { backgroundColor: config.color }]} />
-                  <Text
-                    style={[
-                      styles.faseOptionLabel,
-                      { color: isAtual ? colors.muted : colors.foreground },
-                    ]}
-                  >
-                    {config.label}
-                  </Text>
-                  {isAtual && (
-                    <Text style={[styles.faseAtualTag, { color: colors.muted }]}>(atual)</Text>
-                  )}
-                  {isSelecionada && (
-                    <IconSymbol name="checkmark" size={18} color={config.color} />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+          {/* Coluna direita: painel de fase */}
+          <View style={styles.desktopRight}>
+            <FasePanel />
+          </View>
+        </View>
+      ) : (
+        // Mobile: layout original
+        <>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+          >
+            <DadosDevedor />
 
-            {faseSelecionada && (
-              <TextInput
-                style={[styles.obsInput, { borderColor: colors.border, color: colors.foreground, backgroundColor: colors.background }]}
-                placeholder="Observação (opcional)"
-                placeholderTextColor={colors.muted}
-                value={observacao}
-                onChangeText={setObservacao}
-                multiline
-                numberOfLines={2}
-              />
-            )}
-
+            {/* Botão Mudar Fase (mobile) */}
             <TouchableOpacity
-              style={[
-                styles.confirmarBtn,
-                { backgroundColor: faseSelecionada ? colors.primary : colors.border },
-              ]}
-              onPress={confirmarMudancaFase}
-              disabled={!faseSelecionada}
+              style={[styles.mudarFaseBtn, { backgroundColor: colors.primary }]}
+              onPress={() => setModalVisible(true)}
             >
-              <Text style={[styles.confirmarBtnText, { color: faseSelecionada ? '#fff' : colors.muted }]}>
-                Confirmar Mudança
-              </Text>
+              <IconSymbol name="arrow.up.arrow.down" size={18} color="#fff" />
+              <Text style={styles.mudarFaseBtnText}>Mudar Fase</Text>
             </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+
+            <View style={styles.bottomSpace} />
+          </ScrollView>
+
+          {/* Modal Mudar Fase (mobile) */}
+          <Modal
+            visible={modalVisible}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setModalVisible(false)}
+          >
+            <TouchableOpacity
+              style={styles.modalOverlay}
+              activeOpacity={1}
+              onPress={() => setModalVisible(false)}
+            >
+              <TouchableOpacity
+                activeOpacity={1}
+                style={[styles.modalSheet, { backgroundColor: colors.surface }]}
+              >
+                <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+                <FasePanel />
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </Modal>
+        </>
+      )}
     </ScreenContainer>
   );
 }
@@ -303,12 +326,47 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     gap: 8,
   },
-  backBtn: { padding: 4 },
+  headerDesktop: {
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+  },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4 },
+  backLabel: { fontSize: 15, fontWeight: '500' },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '600' },
+  headerTitleDesktop: { fontSize: 20 },
   headerActions: { flexDirection: 'row', gap: 8 },
   iconBtn: { padding: 4 },
+  iconBtnDesktop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  iconBtnLabel: { fontSize: 14, fontWeight: '500' },
+  // Desktop layout
+  desktopContainer: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  desktopLeft: {
+    flex: 1,
+  },
+  desktopLeftContent: {
+    padding: 24,
+    gap: 8,
+  },
+  desktopRight: {
+    width: 320,
+    padding: 20,
+    paddingTop: 24,
+  },
+  // Mobile layout
   scroll: { flex: 1 },
   content: { padding: 16, gap: 8 },
+  // Cards
   card: {
     borderRadius: 12,
     padding: 16,
@@ -324,6 +382,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
     marginBottom: 4,
+    marginTop: 8,
   },
   mudarFaseBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   sectionTitle: { fontSize: 15, fontWeight: '600', marginTop: 8, marginBottom: 4 },
@@ -333,7 +392,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
   },
-  infoLabel: { fontSize: 14, opacity: 0.7 },
+  infoLabel: { fontSize: 14 },
   infoValue: { fontSize: 14, fontWeight: '500', textAlign: 'right', flex: 1, marginLeft: 16 },
   divider: { height: 1, marginVertical: 2 },
   valorDestaque: { alignItems: 'center', paddingVertical: 8 },
@@ -352,7 +411,42 @@ const styles = StyleSheet.create({
   historicoObs: { fontSize: 12, marginTop: 2, fontStyle: 'italic' },
   notFound: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
   bottomSpace: { height: 40 },
-  // Modal
+  // Fase panel
+  fasePanel: {
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    gap: 8,
+  },
+  fasePanelTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
+  fasePanelSub: { fontSize: 13, marginBottom: 8 },
+  faseOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 10,
+  },
+  faseOptionDot: { width: 10, height: 10, borderRadius: 5 },
+  faseOptionLabel: { flex: 1, fontSize: 14, fontWeight: '500' },
+  faseAtualTag: { fontSize: 12 },
+  obsInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 14,
+    marginTop: 4,
+    minHeight: 60,
+  },
+  confirmarBtn: {
+    borderRadius: 12,
+    padding: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  confirmarBtnText: { fontSize: 15, fontWeight: '600' },
+  // Mobile modal
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -372,32 +466,4 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 8,
   },
-  modalTitle: { fontSize: 20, fontWeight: '700' },
-  modalSub: { fontSize: 14, marginBottom: 8 },
-  faseOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    gap: 10,
-  },
-  faseOptionDot: { width: 10, height: 10, borderRadius: 5 },
-  faseOptionLabel: { flex: 1, fontSize: 15, fontWeight: '500' },
-  faseAtualTag: { fontSize: 12 },
-  obsInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 14,
-    marginTop: 4,
-    minHeight: 60,
-  },
-  confirmarBtn: {
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  confirmarBtnText: { fontSize: 16, fontWeight: '600' },
 });
