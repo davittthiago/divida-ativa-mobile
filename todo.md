@@ -90,3 +90,19 @@
 - [x] Login: mostrar apenas usuário/senha com botão Entrar quando já há usuários
 - [x] Cadastrar: acessível apenas pelo admin dentro do sistema (menu Usuários)
 - [x] Corrigir cookie de sessão para funcionar corretamente no navegador
+
+## Tela de Perfil
+
+- [x] Backend: endpoint localAuth.changePassword (senha atual + nova senha + confirmação)
+- [x] Frontend: aba Perfil na sidebar com formulário de alteração de senha
+- [x] Frontend: validação de senha atual antes de alterar
+- [x] Frontend: confirmação de nova senha com feedback visual
+
+## Sincronização e Correções (Fase 6)
+
+- [x] Corrigir aba Arrecadação por Ano (dados incorretos ou não carregando)
+- [x] App mobile: migrar de AsyncStorage para API backend compartilhada
+- [x] App mobile: sincronização automática quando há internet
+- [x] App mobile: fallback offline com dados em cache local
+- [x] Tela de Perfil: formulário de alteração de senha (senha atual + nova + confirmação)
+- [x] Tela de Perfil: link na sidebar para acessar o perfil

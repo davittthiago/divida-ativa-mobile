@@ -329,25 +329,51 @@ export async function getArrecadacaoPorAno() {
   const db = await getDb();
   if (!db) return [];
 
-  // Todos os anos distintos
-  const result = await db
-    .select({
-      anoDivida: devedores.anoDivida,
-      totalPessoas: sql<number>`count(*)`,
-      totalValorDivida: sql<number>`sum(valorDivida)`,
-      pessoasPagas: sql<number>`sum(case when fase = 'Pago' then 1 else 0 end)`,
-      valorArrecadado: sql<number>`sum(case when fase = 'Pago' then coalesce(valorPago, valorDivida) else 0 end)`,
-    })
-    .from(devedores)
-    .groupBy(devedores.anoDivida)
-    .orderBy(devedores.anoDivida);
+  // Extrai o ano mais recente do campo anoDivida (que pode ter formatos como "2005-2024", "2006/2024", "2024", etc.)
+  // Usa subquery para poder usar alias no GROUP BY (MySQL não permite alias diretamente)
+  type AnoRow = { ano_extraido: number; total_pessoas: number; total_valor_divida: number; pessoas_pagas: number; valor_arrecadado: number };
+  const result = await db.execute(sql`
+    SELECT
+      ano_extraido,
+      SUM(total_pessoas) AS total_pessoas,
+      SUM(total_valor_divida) AS total_valor_divida,
+      SUM(pessoas_pagas) AS pessoas_pagas,
+      SUM(valor_arrecadado) AS valor_arrecadado
+    FROM (
+      SELECT
+        COALESCE(
+          NULLIF(
+            CAST(
+              TRIM(
+                SUBSTRING_INDEX(
+                  REGEXP_REPLACE(COALESCE(anoDivida, ''), '[^0-9]', ' '),
+                  ' ',
+                  -1
+                )
+              ) AS UNSIGNED
+            ),
+            0
+          ),
+          NULL
+        ) AS ano_extraido,
+        1 AS total_pessoas,
+        COALESCE(valorDivida, 0) AS total_valor_divida,
+        CASE WHEN fase = 'Pago' THEN 1 ELSE 0 END AS pessoas_pagas,
+        CASE WHEN fase = 'Pago' THEN COALESCE(valorPago, valorDivida, 0) ELSE 0 END AS valor_arrecadado
+      FROM devedores
+    ) sub
+    GROUP BY ano_extraido
+    ORDER BY ano_extraido DESC
+  `) as unknown as [AnoRow[], unknown];
 
-  return result.map((r) => ({
-    ano: r.anoDivida ?? "Sem ano",
-    totalPessoas: Number(r.totalPessoas),
-    totalValorDivida: Number(r.totalValorDivida ?? 0),
-    pessoasPagas: Number(r.pessoasPagas ?? 0),
-    valorArrecadado: Number(r.valorArrecadado ?? 0),
+  const rows: AnoRow[] = Array.isArray(result[0]) ? (result[0] as AnoRow[]) : (result as unknown as AnoRow[]);
+
+  return rows.map((r) => ({
+    ano: r.ano_extraido && Number(r.ano_extraido) > 1900 ? String(r.ano_extraido) : "Sem ano",
+    totalPessoas: Number(r.total_pessoas),
+    totalValorDivida: Number(r.total_valor_divida ?? 0),
+    pessoasPagas: Number(r.pessoas_pagas ?? 0),
+    valorArrecadado: Number(r.valor_arrecadado ?? 0),
   }));
 }
 

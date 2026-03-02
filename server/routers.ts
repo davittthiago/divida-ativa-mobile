@@ -99,6 +99,30 @@ export const appRouter = router({
     }),
 
     /**
+     * Altera a senha do usuário logado.
+     * Requer a senha atual para validação.
+     */
+    changePassword: publicProcedure
+      .input(z.object({
+        senhaAtual: z.string().min(1),
+        novaSenha: z.string().min(6),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sessão expirada. Faça login novamente." });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED", message: "Sessão inválida." });
+
+        // Valida a senha atual
+        const user = await db.authenticateLocalUser(session.username, input.senhaAtual);
+        if (!user) throw new TRPCError({ code: "UNAUTHORIZED", message: "Senha atual incorreta." });
+
+        // Atualiza a senha
+        await db.updateLocalUser(user.id, { password: input.novaSenha });
+        return { success: true };
+      }),
+
+    /**
      * Inicializa o sistema criando o primeiro usuário admin.
      * Só funciona se não existir nenhum usuário cadastrado.
      */
