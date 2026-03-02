@@ -142,3 +142,9 @@
 - [x] Alertas: excluir devedores com fase=Pago da lista de alertas de vencimento
 - [x] Relatórios: corrigir exibição de valor na fase Pago (deve mostrar valorPago, não zero)
 - [x] Relatórios: verificar se o total arrecadado bate com a aba Arrecadação
+
+## Filtro por Tipo de Dívida nos Alertas
+
+- [x] Alertas: adicionar barra de filtro por tipo (Todos, IPTU, ISS, Taxa de Lixo, Horas Máquinas, Outras)
+- [x] Alertas: filtro atualiza os grupos e contadores em tempo real sem recarregar do servidor
+- [x] Alertas: mostrar contagem de cada tipo no filtro
