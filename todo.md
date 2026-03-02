@@ -160,3 +160,11 @@
 - [x] Backend: endpoint usuarios.resetPassword (admin redefine senha de qualquer usuário)
 - [x] Frontend: botão "Redefinir Senha" na linha de cada usuário na tela Gerenciar Usuários
 - [x] Frontend: modal de confirmação com campo de nova senha e confirmação
+
+## Histórico de Ações por Devedor
+
+- [x] Banco: criar tabela historico_acoes (id, devedor_id, fase_anterior, fase_nova, observacao, usuario_id, usuario_nome, created_at)
+- [x] Backend: registrar entrada no histórico a cada mudança de fase (mudarFase)
+- [x] Backend: endpoint devedores.historico para buscar o log de um devedor
+- [x] Frontend: exibir timeline de histórico no modal de detalhes do devedor
+- [x] Frontend: mostrar fase anterior → fase nova, data formatada e nome do usuário responsável
