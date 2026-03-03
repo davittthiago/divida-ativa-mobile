@@ -195,3 +195,9 @@
 - [x] Frontend: botão Excluir Definitivamente com confirmação dupla
 - [x] Frontend: toast "Desfazer" por 8 segundos após exclusão na lista de devedores
 - [x] Frontend: badge na sidebar mostrando quantidade de itens na lixeira
+
+## Busca na Lixeira
+
+- [x] Lixeira: campo de busca por nome ou CPF/CNPJ
+- [x] Lixeira: filtragem em tempo real sem nova requisição ao servidor
+- [x] Lixeira: mensagem "Nenhum resultado encontrado" quando a busca não retorna itens
