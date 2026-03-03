@@ -246,9 +246,9 @@
 
 ## Filtro de Usuário na Auditoria
 
-- [ ] Buscar lista de usuários do sistema para popular o seletor
-- [ ] Adicionar seletor dropdown de usuário nos filtros da tela de auditoria
-- [ ] Filtrar registros de auditoria pelo usuário selecionado
+- [x] Buscar lista de usuários do sistema para popular o seletor
+- [x] Adicionar seletor dropdown de usuário nos filtros da tela de auditoria
+- [x] Filtrar registros de auditoria pelo usuário selecionado
 
 ## Correção Link Auditoria na Sidebar
 
@@ -269,3 +269,14 @@
 - [x] Login/logout funcionam em ambos com o mesmo banco de dados
 - [x] Adicionar função renderAuditoria no web original (9 registros visíveis)
 - [x] Sincronização bidirecional confirmada: mesmo backend, mesmo banco
+
+## Gráfico de Arrecadação por Usuário
+
+- [x] Backend: endpoint relatorios.arrecadacaoPorUsuario no routers.ts
+- [x] Web original: gráfico de barras + doughnut + tabela na tela de Relatórios
+- [x] Web original: estado vazio com mensagem quando não há dados ainda
+
+## Edição de Username/Nome de Usuário
+
+- [x] Backend: endpoint usuarios.update já aceita username e displayName
+- [x] Web original: botão ✏️ Editar com modal para alterar login, nome e perfil do usuário

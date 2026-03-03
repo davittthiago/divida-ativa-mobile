@@ -1,0 +1,218 @@
+{
+  "query": "DESCRIBE devedores;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute DESCRIBE devedores;",
+  "rows": [
+    {
+      "Field": "id",
+      "Type": "int",
+      "Null": "NO",
+      "Key": "PRI",
+      "Default": "NULL",
+      "Extra": "auto_increment"
+    },
+    {
+      "Field": "nome",
+      "Type": "varchar(255)",
+      "Null": "NO",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "cpfCnpj",
+      "Type": "varchar(20)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "telefone",
+      "Type": "varchar(30)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "cadastroMunicipal",
+      "Type": "varchar(50)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "anoDivida",
+      "Type": "varchar(50)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "valorDivida",
+      "Type": "decimal(15,2)",
+      "Null": "NO",
+      "Key": "",
+      "Default": "0.00",
+      "Extra": ""
+    },
+    {
+      "Field": "parcelamento",
+      "Type": "varchar(100)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "refis2025",
+      "Type": "varchar(100)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "fase",
+      "Type": "enum('Pendente','Notificado','Refis/Parcelamento','Pago','Jurídico','Protestado')",
+      "Null": "NO",
+      "Key": "",
+      "Default": "Pendente",
+      "Extra": ""
+    },
+    {
+      "Field": "dataNotificacao",
+      "Type": "date",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "fimNotificacao",
+      "Type": "date",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "dataPagamento",
+      "Type": "date",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "dataEnvioCartorio",
+      "Type": "date",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "dataPagamentoCartorio",
+      "Type": "date",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "observacoes",
+      "Type": "text",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "importado",
+      "Type": "tinyint(1)",
+      "Null": "NO",
+      "Key": "",
+      "Default": "0",
+      "Extra": ""
+    },
+    {
+      "Field": "criadoPor",
+      "Type": "int",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "atualizadoPor",
+      "Type": "int",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "createdAt",
+      "Type": "timestamp",
+      "Null": "NO",
+      "Key": "",
+      "Default": "CURRENT_TIMESTAMP",
+      "Extra": ""
+    },
+    {
+      "Field": "updatedAt",
+      "Type": "timestamp",
+      "Null": "NO",
+      "Key": "",
+      "Default": "CURRENT_TIMESTAMP",
+      "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+    },
+    {
+      "Field": "tipoDivida",
+      "Type": "enum('IPTU','Taxa de Lixo','Horas Máquinas','ISS','Outras')",
+      "Null": "YES",
+      "Key": "",
+      "Default": "Outras",
+      "Extra": ""
+    },
+    {
+      "Field": "valorPago",
+      "Type": "decimal(15,2)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "0.00",
+      "Extra": ""
+    },
+    {
+      "Field": "deletedAt",
+      "Type": "timestamp",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "deletadoPor",
+      "Type": "int",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    },
+    {
+      "Field": "deletadoPorNome",
+      "Type": "varchar(128)",
+      "Null": "YES",
+      "Key": "",
+      "Default": "NULL",
+      "Extra": ""
+    }
+  ],
+  "messages": [],
+  "stdout": "Field\tType\tNull\tKey\tDefault\tExtra\nid\tint\tNO\tPRI\tNULL\tauto_increment\nnome\tvarchar(255)\tNO\t\tNULL\t\ncpfCnpj\tvarchar(20)\tYES\t\tNULL\t\ntelefone\tvarchar(30)\tYES\t\tNULL\t\ncadastroMunicipal\tvarchar(50)\tYES\t\tNULL\t\nanoDivida\tvarchar(50)\tYES\t\tNULL\t\nvalorDivida\tdecimal(15,2)\tNO\t\t0.00\t\nparcelamento\tvarchar(100)\tYES\t\tNULL\t\nrefis2025\tvarchar(100)\tYES\t\tNULL\t\nfase\tenum('Pendente','Notificado','Refis/Parcelamento','Pago','Jurídico','Protestado')\tNO\t\tPendente\t\ndataNotificacao\tdate\tYES\t\tNULL\t\nfimNotificacao\tdate\tYES\t\tNULL\t\ndataPagamento\tdate\tYES\t\tNULL\t\ndataEnvioCartorio\tdate\tYES\t\tNULL\t\ndataPagamentoCartorio\tdate\tYES\t\tNULL\t\nobservacoes\ttext\tYES\t\tNULL\t\nimportado\ttinyint(1)\tNO\t\t0\t\ncriadoPor\tint\tYES\t\tNULL\t\natualizadoPor\tint\tYES\t\tNULL\t\ncreatedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\t\nupdatedAt\ttimestamp\tNO\t\tCURRENT_TIMESTAMP\tDEFAULT_GENERATED on update CURRENT_TIMESTAMP\ntipoDivida\tenum('IPTU','Taxa de Lixo','Horas Máquinas','ISS','Outras')\tYES\t\tOutras\t\nvalorPago\tdecimal(15,2)\tYES\t\t0.00\t\ndeletedAt\ttimestamp\tYES\t\tNULL\t\ndeletadoPor\tint\tYES\t\tNULL\t\ndeletadoPorNome\tvarchar(128)\tYES\t\tNULL\t\n",
+  "stderr": "",
+  "execution_time_ms": 71
+}

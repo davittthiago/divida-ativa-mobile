@@ -124,10 +124,11 @@ export async function listLocalUsers() {
   }).from(localUsers).orderBy(localUsers.username);
 }
 
-export async function updateLocalUser(id: number, data: { displayName?: string; role?: "admin" | "editor" | "viewer"; ativo?: boolean; password?: string }) {
+export async function updateLocalUser(id: number, data: { username?: string; displayName?: string; role?: "admin" | "editor" | "viewer"; ativo?: boolean; password?: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const updateData: Partial<InsertLocalUser> = {};
+  if (data.username !== undefined) updateData.username = data.username.toLowerCase().trim();
   if (data.displayName !== undefined) updateData.displayName = data.displayName;
   if (data.role !== undefined) updateData.role = data.role;
   if (data.ativo !== undefined) updateData.ativo = data.ativo;
@@ -135,6 +136,30 @@ export async function updateLocalUser(id: number, data: { displayName?: string; 
   if (Object.keys(updateData).length > 0) {
     await db.update(localUsers).set(updateData).where(eq(localUsers.id, id));
   }
+}
+
+export async function arrecadacaoPorUsuario() {
+  const db = await getDb();
+  if (!db) return [];
+  // Busca devedores pagos agrupados por criadoPor, cruzando com tabela de usuários
+  const result = await db.execute(sql`
+    SELECT
+      COALESCE(u.displayName, u.username, 'Desconhecido') AS nomeUsuario,
+      COUNT(*) AS totalPagamentos,
+      COALESCE(SUM(d.valorDivida), 0) AS totalArrecadado
+    FROM devedores d
+    LEFT JOIN local_users u ON d.criadoPor = u.id
+    WHERE d.fase = 'Pago' AND d.deletedAt IS NULL
+    GROUP BY d.criadoPor, u.displayName, u.username
+    ORDER BY totalArrecadado DESC
+  `);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (result as unknown as any[])?.[0] ?? [];
+  return rows.map((r: Record<string, unknown>) => ({
+    nomeUsuario: String(r.nomeUsuario ?? 'Desconhecido'),
+    totalPagamentos: Number(r.totalPagamentos ?? 0),
+    totalArrecadado: Number(r.totalArrecadado ?? 0),
+  }));
 }
 
 export async function deleteLocalUser(id: number) {

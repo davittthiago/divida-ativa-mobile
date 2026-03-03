@@ -175,7 +175,7 @@ export const appRouter = router({
         return { success: true };
       }),
     update: publicProcedure
-      .input(z.object({ id: z.number(), displayName: z.string().optional(), role: z.enum(["admin", "editor", "viewer"]).optional(), ativo: z.boolean().optional(), password: z.string().min(6).optional() }))
+      .input(z.object({ id: z.number(), username: z.string().min(3).max(32).optional(), displayName: z.string().optional(), role: z.enum(["admin", "editor", "viewer"]).optional(), ativo: z.boolean().optional(), password: z.string().min(6).optional() }))
       .mutation(async ({ ctx, input }) => {
         const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
         if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -610,6 +610,18 @@ export const appRouter = router({
         const count = await db.esvaziarLixeira();
         db.registrarAuditoria({ acao: 'esvaziar_lixeira', descricao: `Lixeira esvaziada (${count} registros excluídos permanentemente)`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
         return { success: true, count };
+      }),
+  }),
+
+  // ─── Relatórios ───────────────────────────────────────────────────────────────
+  relatorios: router({
+    arrecadacaoPorUsuario: publicProcedure
+      .query(async ({ ctx }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.arrecadacaoPorUsuario();
       }),
   }),
 
