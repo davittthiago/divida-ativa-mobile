@@ -21,7 +21,8 @@ import { useDevedores } from '@/context/DevedoresContext';
 import { Sidebar } from '@/components/Sidebar';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 
-const TRPC_URL = '/api/trpc';
+const API_BASE = (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL) || 'https://3000-iez68ulx3abcucckb4w72-ff8cc923.us2.manus.computer';
+const TRPC_URL = `${API_BASE}/api/trpc`;
 
 interface AuditoriaItem {
   id: number;

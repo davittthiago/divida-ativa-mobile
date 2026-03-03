@@ -95,6 +95,7 @@ export default function RootLayout() {
                 <Stack.Screen name="oauth/callback" />
                 <Stack.Screen name="devedor/[id]" options={{ presentation: 'card' }} />
                 <Stack.Screen name="cadastro" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="auditoria" options={{ presentation: 'card' }} />
               </Stack>
             </AuthGuard>
           </DevedoresProvider>

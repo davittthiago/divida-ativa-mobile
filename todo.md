@@ -236,3 +236,10 @@
 - [x] Botão de logout no header do dashboard mobile
 - [x] Exibição do usuário logado e logout na sidebar web
 - [x] Indicador de última sincronização na sidebar
+
+## Correção Auditoria Web
+
+- [x] Corrigir link da tela de Auditoria na sidebar (não aparece no web)
+- [x] Corrigir URL do backend na tela de auditoria (estava usando caminho relativo)
+- [x] Registrar rota /auditoria no Stack do _layout.tsx
+- [x] Garantir que os registros de auditoria sejam exibidos corretamente
