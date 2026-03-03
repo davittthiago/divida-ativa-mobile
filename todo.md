@@ -182,3 +182,16 @@
 - [x] Modal: mostrar saldo devedor calculado em tempo real (valorDivida - valorPago)
 - [x] Backend: salvar o valorPago informado pelo usuário (não apenas copiar valorDivida)
 - [x] Frontend: exibir saldo devedor atualizado na lista e no modal de detalhes
+
+## Lixeira de Devedores Excluídos
+
+- [x] Banco: adicionar coluna deletedAt na tabela devedores (soft delete)
+- [x] Backend: endpoint deleteDevedor usa soft delete (seta deletedAt, não apaga)
+- [x] Backend: endpoint lixeira.list — lista devedores excluídos com data e usuário que excluiu
+- [x] Backend: endpoint lixeira.restaurar — remove deletedAt, devedor volta à lista normal
+- [x] Backend: endpoint lixeira.excluirDefinitivo — apaga permanentemente (apenas admin)
+- [x] Frontend: tela Lixeira na sidebar com lista de excluídos (nome, data exclusão, quem excluiu)
+- [x] Frontend: botão Restaurar em cada item da lixeira
+- [x] Frontend: botão Excluir Definitivamente com confirmação dupla
+- [x] Frontend: toast "Desfazer" por 8 segundos após exclusão na lista de devedores
+- [x] Frontend: badge na sidebar mostrando quantidade de itens na lixeira

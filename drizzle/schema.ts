@@ -94,6 +94,10 @@ export const devedores = mysqlTable("devedores", {
   atualizadoPor: int("atualizadoPor"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  // Soft delete — exclusão suave para lixeira
+  deletedAt: timestamp("deletedAt"),
+  deletadoPor: int("deletadoPor"),
+  deletadoPorNome: varchar("deletadoPorNome", { length: 128 }),
 });
 
 export type Devedor = typeof devedores.$inferSelect;

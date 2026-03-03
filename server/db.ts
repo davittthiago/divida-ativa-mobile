@@ -158,14 +158,19 @@ export async function listDevedores(opts?: { fase?: string; search?: string; bus
   const pageSize = opts?.pageSize ?? 50;
   const offset = (page - 1) * pageSize;
 
-  const conditions = [];
+  const { isNull } = await import("drizzle-orm");
+  const conditions = [
+    // Excluir devedores na lixeira (soft delete)
+    isNull(devedores.deletedAt),
+  ];
   if (opts?.fase && opts.fase !== "Todos" && opts.fase !== "") {
     conditions.push(eq(devedores.fase, opts.fase as Devedor["fase"]));
   }
   const searchTerm = opts?.search || opts?.busca;
   if (searchTerm) {
     const term = `%${searchTerm}%`;
-    conditions.push(or(like(devedores.nome, term), like(devedores.cpfCnpj, term)));
+    const searchCond = or(like(devedores.nome, term), like(devedores.cpfCnpj, term));
+    if (searchCond) conditions.push(searchCond);
   }
   if (opts?.tipo && opts.tipo !== "") {
     conditions.push(eq(devedores.tipoDivida, opts.tipo as any));
@@ -205,7 +210,48 @@ export async function updateDevedor(id: number, data: Partial<InsertDevedor>) {
   await db.update(devedores).set(data).where(eq(devedores.id, id));
 }
 
-export async function deleteDevedor(id: number) {
+export async function deleteDevedor(id: number, usuarioId?: number, usuarioNome?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  // Soft delete: marca como excluído em vez de apagar
+  await db.update(devedores).set({
+    deletedAt: new Date(),
+    deletadoPor: usuarioId ?? null,
+    deletadoPorNome: usuarioNome ?? null,
+  }).where(eq(devedores.id, id));
+}
+
+export async function getLixeira() {
+  const db = await getDb();
+  if (!db) return [];
+  const { isNotNull } = await import("drizzle-orm");
+  return db
+    .select({
+      id: devedores.id,
+      nome: devedores.nome,
+      cpfCnpj: devedores.cpfCnpj,
+      valorDivida: devedores.valorDivida,
+      fase: devedores.fase,
+      tipoDivida: devedores.tipoDivida,
+      deletedAt: devedores.deletedAt,
+      deletadoPorNome: devedores.deletadoPorNome,
+    })
+    .from(devedores)
+    .where(isNotNull(devedores.deletedAt))
+    .orderBy(desc(devedores.deletedAt));
+}
+
+export async function restaurarDevedor(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(devedores).set({
+    deletedAt: null,
+    deletadoPor: null,
+    deletadoPorNome: null,
+  }).where(eq(devedores.id, id));
+}
+
+export async function excluirDefinitivo(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.delete(devedores).where(eq(devedores.id, id));
@@ -228,6 +274,7 @@ export async function bulkImportDevedores(items: InsertDevedor[]) {
 export async function getDashboardStats() {
   const db = await getDb();
   if (!db) return null;
+  const { isNull: isNullDash } = await import("drizzle-orm");
   const result = await db
     .select({
       fase: devedores.fase,
@@ -237,6 +284,7 @@ export async function getDashboardStats() {
       total: sql<number>`SUM(CASE WHEN fase = 'Pago' THEN COALESCE(valorPago, valorDivida) ELSE valorDivida END)`,
     })
     .from(devedores)
+    .where(isNullDash(devedores.deletedAt))
     .groupBy(devedores.fase);
   return result;
 }

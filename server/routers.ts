@@ -365,7 +365,7 @@ export const appRouter = router({
         if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
         const me = await db.getLocalUserById(session.userId);
         if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
-        await db.deleteDevedor(input.id);
+        await db.deleteDevedor(input.id, me.id, me.displayName ?? me.username);
         return { success: true };
       }),
 
@@ -537,7 +537,7 @@ export const appRouter = router({
       }),
   }),
 
-  // ─── Histórico ─────────────────────────────────────────────────────────────
+  //   // ─── Histórico ────────────────────────────────────────────────────────
   historico: router({
     byDevedor: publicProcedure
       .input(z.object({ devedorId: z.number() }))
@@ -547,6 +547,41 @@ export const appRouter = router({
         const session = decodeLocalSession(token);
         if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
         return db.getHistoricoByDevedor(input.devedorId);
+      }),
+  }),
+
+  // ─── Lixeira ─────────────────────────────────────────────────────────
+  lixeira: router({
+    list: publicProcedure.query(async ({ ctx }) => {
+      const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+      if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const session = decodeLocalSession(token);
+      if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+      return db.getLixeira();
+    }),
+
+    restaurar: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        await db.restaurarDevedor(input.id);
+        return { success: true };
+      }),
+
+    excluirDefinitivo: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await db.excluirDefinitivo(input.id);
+        return { success: true };
       }),
   }),
 });
