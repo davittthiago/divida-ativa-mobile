@@ -2,7 +2,7 @@
  * Tela de Log de Auditoria — apenas para administradores.
  * Disponível apenas no web (desktop).
  */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
   TextInput,
   ActivityIndicator,
   Platform,
+  Modal,
+  FlatList,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/screen-container';
@@ -29,9 +31,17 @@ interface AuditoriaItem {
   acao: string;
   descricao: string;
   usuarioNome: string | null;
+  usuarioId: number | null;
   ip: string | null;
   devedorNome: string | null;
   createdAt: string;
+}
+
+interface Usuario {
+  id: number;
+  username: string;
+  displayName: string | null;
+  role: string;
 }
 
 const ACAO_LABELS: Record<string, string> = {
@@ -77,10 +87,33 @@ export default function AuditoriaScreen() {
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
 
-  const carregar = useCallback(async (pg = 1) => {
+  // Seletor de usuário
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [filtroUsuarioId, setFiltroUsuarioId] = useState<number | null>(null);
+  const [filtroUsuarioNome, setFiltroUsuarioNome] = useState('Todos os usuários');
+  const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const dropdownRef = useRef<View>(null);
+
+  // Carregar lista de usuários ao montar
+  useEffect(() => {
+    const carregarUsuarios = async () => {
+      try {
+        const res = await fetch(`${TRPC_URL}/usuarios.list`, { credentials: 'include' });
+        const data = await res.json();
+        const lista: Usuario[] = data.result?.data?.json ?? [];
+        setUsuarios(lista);
+      } catch {
+        // silencioso — usuário pode não ser admin
+      }
+    };
+    carregarUsuarios();
+  }, []);
+
+  const carregar = useCallback(async (pg = 1, overrideUsuarioId?: number | null) => {
     setLoading(true);
     try {
-      const input = {
+      const uid = overrideUsuarioId !== undefined ? overrideUsuarioId : filtroUsuarioId;
+      const input: Record<string, unknown> = {
         page: pg,
         pageSize: 50,
         busca: busca || undefined,
@@ -88,6 +121,9 @@ export default function AuditoriaScreen() {
         dataInicio: dataInicio || undefined,
         dataFim: dataFim || undefined,
       };
+      if (uid !== null && uid !== undefined) {
+        input.usuarioId = uid;
+      }
       const res = await fetch(
         `${TRPC_URL}/auditoria.list?input=${encodeURIComponent(JSON.stringify({ json: input }))}`,
         { credentials: 'include' }
@@ -104,7 +140,7 @@ export default function AuditoriaScreen() {
     } finally {
       setLoading(false);
     }
-  }, [busca, filtroAcao, dataInicio, dataFim]);
+  }, [busca, filtroAcao, dataInicio, dataFim, filtroUsuarioId]);
 
   useEffect(() => {
     carregar(1);
@@ -132,6 +168,116 @@ export default function AuditoriaScreen() {
     URL.revokeObjectURL(url);
   };
 
+  const selecionarUsuario = (u: Usuario | null) => {
+    setFiltroUsuarioId(u ? u.id : null);
+    setFiltroUsuarioNome(u ? (u.displayName || u.username) : 'Todos os usuários');
+    setShowUserDropdown(false);
+  };
+
+  const limparFiltros = () => {
+    setBusca('');
+    setFiltroAcao('');
+    setDataInicio('');
+    setDataFim('');
+    setFiltroUsuarioId(null);
+    setFiltroUsuarioNome('Todos os usuários');
+  };
+
+  const temFiltrosAtivos = busca || filtroAcao || dataInicio || dataFim || filtroUsuarioId !== null;
+
+  // Dropdown de usuário — usa <select> nativo no web para melhor UX
+  const renderUserSelector = () => {
+    if (Platform.OS === 'web') {
+      return (
+        <View style={[styles.selectWrap, { borderColor: filtroUsuarioId ? colors.primary : colors.border, backgroundColor: colors.background }]}>
+          <IconSymbol name="person.fill" size={14} color={filtroUsuarioId ? colors.primary : colors.muted} />
+          {/* @ts-ignore — select nativo no web */}
+          <select
+            value={filtroUsuarioId ?? ''}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              const val = e.target.value;
+              if (!val) {
+                selecionarUsuario(null);
+                carregar(1, null);
+              } else {
+                const u = usuarios.find(u => u.id === Number(val));
+                if (u) {
+                  selecionarUsuario(u);
+                  carregar(1, u.id);
+                }
+              }
+            }}
+            style={{
+              flex: 1,
+              border: 'none',
+              background: 'transparent',
+              fontSize: 13,
+              color: filtroUsuarioId ? colors.primary : colors.muted,
+              outline: 'none',
+              cursor: 'pointer',
+              fontWeight: filtroUsuarioId ? '600' : '400',
+            }}
+          >
+            <option value="">Todos os usuários</option>
+            {usuarios.map(u => (
+              <option key={u.id} value={u.id}>
+                {u.displayName || u.username} ({u.role})
+              </option>
+            ))}
+          </select>
+        </View>
+      );
+    }
+
+    // Mobile: botão que abre modal
+    return (
+      <>
+        <TouchableOpacity
+          style={[styles.selectWrap, { borderColor: filtroUsuarioId ? colors.primary : colors.border, backgroundColor: colors.background }]}
+          onPress={() => setShowUserDropdown(true)}
+        >
+          <IconSymbol name="person.fill" size={14} color={filtroUsuarioId ? colors.primary : colors.muted} />
+          <Text style={[styles.selectInput, { color: filtroUsuarioId ? colors.primary : colors.muted, fontWeight: filtroUsuarioId ? '600' : '400' }]} numberOfLines={1}>
+            {filtroUsuarioNome}
+          </Text>
+          <IconSymbol name="chevron.right" size={12} color={colors.muted} />
+        </TouchableOpacity>
+
+        <Modal visible={showUserDropdown} transparent animationType="fade" onRequestClose={() => setShowUserDropdown(false)}>
+          <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowUserDropdown(false)}>
+            <View style={[styles.modalBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>Selecionar Usuário</Text>
+              <FlatList
+                data={[null, ...usuarios]}
+                keyExtractor={(item) => item ? String(item.id) : 'all'}
+                renderItem={({ item }) => {
+                  const isSelected = item ? filtroUsuarioId === item.id : filtroUsuarioId === null;
+                  return (
+                    <TouchableOpacity
+                      style={[styles.modalItem, isSelected && { backgroundColor: colors.primary + '18' }]}
+                      onPress={() => selecionarUsuario(item)}
+                    >
+                      <IconSymbol name="person.fill" size={16} color={isSelected ? colors.primary : colors.muted} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.modalItemName, { color: isSelected ? colors.primary : colors.foreground }]}>
+                          {item ? (item.displayName || item.username) : 'Todos os usuários'}
+                        </Text>
+                        {item && (
+                          <Text style={[styles.modalItemRole, { color: colors.muted }]}>{item.role}</Text>
+                        )}
+                      </View>
+                      {isSelected && <IconSymbol name="checkmark" size={16} color={colors.primary} />}
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            </View>
+          </TouchableOpacity>
+        </Modal>
+      </>
+    );
+  };
+
   const content = (
     <ScreenContainer className="p-0">
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -145,26 +291,39 @@ export default function AuditoriaScreen() {
             )}
             <View>
               <Text style={[styles.titulo, { color: colors.foreground }]}>Log de Auditoria</Text>
-              <Text style={[styles.subtitulo, { color: colors.muted }]}>{total} registros encontrados</Text>
+              <Text style={[styles.subtitulo, { color: colors.muted }]}>
+                {total} {filtroUsuarioId ? `ações de ${filtroUsuarioNome}` : 'registros encontrados'}
+              </Text>
             </View>
           </View>
-          <TouchableOpacity
-            style={[styles.exportBtn, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}
-            onPress={exportarCSV}
-          >
-            <IconSymbol name="arrow.down.doc.fill" size={16} color={colors.primary} />
-            <Text style={[styles.exportBtnText, { color: colors.primary }]}>Exportar CSV</Text>
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            {temFiltrosAtivos && (
+              <TouchableOpacity
+                style={[styles.limparBtn, { borderColor: colors.border }]}
+                onPress={limparFiltros}
+              >
+                <Text style={[styles.limparBtnText, { color: colors.muted }]}>Limpar</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={[styles.exportBtn, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}
+              onPress={exportarCSV}
+            >
+              <IconSymbol name="arrow.down.doc.fill" size={16} color={colors.primary} />
+              <Text style={[styles.exportBtnText, { color: colors.primary }]}>Exportar CSV</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Filtros */}
         <View style={[styles.filtros, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {/* Linha 1: busca + botão filtrar */}
           <View style={styles.filtroRow}>
             <View style={[styles.buscaWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
               <IconSymbol name="magnifyingglass" size={16} color={colors.muted} />
               <TextInput
                 style={[styles.buscaInput, { color: colors.foreground }]}
-                placeholder="Buscar por usuário, devedor ou descrição..."
+                placeholder="Buscar por devedor ou descrição..."
                 placeholderTextColor={colors.muted}
                 value={busca}
                 onChangeText={setBusca}
@@ -180,32 +339,35 @@ export default function AuditoriaScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* Linha 2: seletor de usuário + tipo de ação */}
           <View style={styles.filtroRow}>
-            {/* Filtro por ação */}
-            <View style={[styles.selectWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
-              <IconSymbol name="list.bullet" size={14} color={colors.muted} />
+            {renderUserSelector()}
+            <View style={[styles.selectWrap, { borderColor: filtroAcao ? colors.primary : colors.border, backgroundColor: colors.background, flex: 1 }]}>
+              <IconSymbol name="list.bullet" size={14} color={filtroAcao ? colors.primary : colors.muted} />
               <TextInput
-                style={[styles.selectInput, { color: colors.foreground }]}
+                style={[styles.selectInput, { color: filtroAcao ? colors.primary : colors.foreground, fontWeight: filtroAcao ? '600' : '400' }]}
                 placeholder="Tipo de ação (ex: login)"
                 placeholderTextColor={colors.muted}
                 value={filtroAcao}
                 onChangeText={setFiltroAcao}
               />
             </View>
-            {/* Data início */}
-            <View style={[styles.dataWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
+          </View>
+
+          {/* Linha 3: datas */}
+          <View style={styles.filtroRow}>
+            <View style={[styles.dataWrap, { borderColor: dataInicio ? colors.primary : colors.border, backgroundColor: colors.background }]}>
               <TextInput
-                style={[styles.dataInput, { color: colors.foreground }]}
+                style={[styles.dataInput, { color: dataInicio ? colors.primary : colors.foreground }]}
                 placeholder="De: AAAA-MM-DD"
                 placeholderTextColor={colors.muted}
                 value={dataInicio}
                 onChangeText={setDataInicio}
               />
             </View>
-            {/* Data fim */}
-            <View style={[styles.dataWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
+            <View style={[styles.dataWrap, { borderColor: dataFim ? colors.primary : colors.border, backgroundColor: colors.background }]}>
               <TextInput
-                style={[styles.dataInput, { color: colors.foreground }]}
+                style={[styles.dataInput, { color: dataFim ? colors.primary : colors.foreground }]}
                 placeholder="Até: AAAA-MM-DD"
                 placeholderTextColor={colors.muted}
                 value={dataFim}
@@ -213,6 +375,39 @@ export default function AuditoriaScreen() {
               />
             </View>
           </View>
+
+          {/* Chips de filtros ativos */}
+          {temFiltrosAtivos && (
+            <View style={styles.chipsRow}>
+              {filtroUsuarioId !== null && (
+                <View style={[styles.chip, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}>
+                  <IconSymbol name="person.fill" size={11} color={colors.primary} />
+                  <Text style={[styles.chipText, { color: colors.primary }]}>{filtroUsuarioNome}</Text>
+                  <TouchableOpacity onPress={() => { setFiltroUsuarioId(null); setFiltroUsuarioNome('Todos os usuários'); }}>
+                    <Text style={[styles.chipX, { color: colors.primary }]}>×</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              {filtroAcao !== '' && (
+                <View style={[styles.chip, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}>
+                  <Text style={[styles.chipText, { color: colors.primary }]}>{ACAO_LABELS[filtroAcao] ?? filtroAcao}</Text>
+                  <TouchableOpacity onPress={() => setFiltroAcao('')}>
+                    <Text style={[styles.chipX, { color: colors.primary }]}>×</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              {(dataInicio || dataFim) && (
+                <View style={[styles.chip, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}>
+                  <Text style={[styles.chipText, { color: colors.primary }]}>
+                    {dataInicio || '...'} → {dataFim || '...'}
+                  </Text>
+                  <TouchableOpacity onPress={() => { setDataInicio(''); setDataFim(''); }}>
+                    <Text style={[styles.chipX, { color: colors.primary }]}>×</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
         </View>
 
         {/* Tabela */}
@@ -225,6 +420,11 @@ export default function AuditoriaScreen() {
           <View style={styles.emptyBox}>
             <IconSymbol name="doc.text.fill" size={40} color={colors.muted} />
             <Text style={[styles.emptyText, { color: colors.muted }]}>Nenhum registro encontrado</Text>
+            {temFiltrosAtivos && (
+              <TouchableOpacity onPress={limparFiltros} style={[styles.limparBtn, { borderColor: colors.border, marginTop: 8 }]}>
+                <Text style={[styles.limparBtnText, { color: colors.primary }]}>Limpar filtros</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <View style={[styles.tabela, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -322,6 +522,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   backBtn: { padding: 4 },
   titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5 },
   subtitulo: { fontSize: 13, marginTop: 2 },
@@ -335,6 +536,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   exportBtnText: { fontSize: 13, fontWeight: '600' },
+  limparBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  limparBtnText: { fontSize: 13, fontWeight: '500' },
   filtros: {
     borderRadius: 12,
     padding: 14,
@@ -378,6 +586,51 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   dataInput: { fontSize: 13 },
+  // Chips de filtros ativos
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  chipText: { fontSize: 12, fontWeight: '500' },
+  chipX: { fontSize: 16, fontWeight: '700', lineHeight: 18 },
+  // Modal de seleção de usuário (mobile)
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalBox: {
+    width: '100%',
+    maxWidth: 400,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    maxHeight: 400,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    padding: 16,
+    paddingBottom: 12,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  modalItemName: { fontSize: 14, fontWeight: '500' },
+  modalItemRole: { fontSize: 12, marginTop: 1 },
+  // Tabela
   loadingBox: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   loadingText: { fontSize: 14 },
   emptyBox: { alignItems: 'center', gap: 12, paddingVertical: 60 },

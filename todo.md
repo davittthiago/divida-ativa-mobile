@@ -243,3 +243,15 @@
 - [x] Corrigir URL do backend na tela de auditoria (estava usando caminho relativo)
 - [x] Registrar rota /auditoria no Stack do _layout.tsx
 - [x] Garantir que os registros de auditoria sejam exibidos corretamente
+
+## Filtro de Usuário na Auditoria
+
+- [ ] Buscar lista de usuários do sistema para popular o seletor
+- [ ] Adicionar seletor dropdown de usuário nos filtros da tela de auditoria
+- [ ] Filtrar registros de auditoria pelo usuário selecionado
+
+## Correção Link Auditoria na Sidebar
+
+- [x] Verificar por que o link de Auditoria não aparece na sidebar
+- [x] Corrigir condição de visibilidade (role admin) — adicionado localAuth.me na inicialização
+- [x] Filtro de usuário na auditoria aplica automaticamente ao selecionar no dropdown

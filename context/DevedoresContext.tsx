@@ -221,30 +221,43 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
 
   const inicializar = async () => {
     try {
-       // Carrega sessão salva
+      // Carrega sessão salva
       const savedSession = await AsyncStorage.getItem(SESSION_KEY);
       if (savedSession) {
         dispatch({ type: 'SET_SESSION', payload: savedSession });
       }
-      // Carrega usuário atual salvo
+      // Carrega usuário atual salvo do cache local (exibe imediatamente)
       const savedUser = await AsyncStorage.getItem('@divida_ativa:current_user');
       if (savedUser) {
         try {
           dispatch({ type: 'SET_CURRENT_USER', payload: JSON.parse(savedUser) });
         } catch { /* ignora */ }
       }
+      // No web: verifica a sessão ativa via cookie para garantir role atualizado
+      // Isso resolve o caso em que o cookie existe mas o AsyncStorage não tem o usuário
+      if (Platform.OS === 'web') {
+        try {
+          const meRes = await fetch(`${TRPC_URL}/localAuth.me`, { credentials: 'include' });
+          const meData = await meRes.json();
+          const me = meData?.result?.data?.json;
+          if (me && me.id) {
+            // Atualiza o currentUser com dados frescos do servidor (inclui role correto)
+            dispatch({ type: 'SET_CURRENT_USER', payload: me as CurrentUser });
+            await AsyncStorage.setItem('@divida_ativa:current_user', JSON.stringify(me));
+          }
+        } catch { /* servidor indisponível, usa cache */ }
+      }
       // Tenta carregar cache local primeiro (para exibir imediatamente)
       const cached = await AsyncStorage.getItem(STORAGE_KEY);
       if (cached && savedSession) {
         dispatch({ type: 'SET_DEVEDORES', payload: JSON.parse(cached) });
       }
-      // Tenta sincronizar com o servidor (só se tiver sessão)
-      if (savedSession) {
+      // Tenta sincronizar com o servidor (só se tiver sessão ou no web com cookie)
+      if (savedSession || Platform.OS === 'web') {
         await sincronizarComServidor(savedSession || undefined);
-      };
-
-      // Configura sincronização periódica (só se logado)
-      if (savedSession) {
+      }
+      // Configura sincronização periódica
+      if (savedSession || Platform.OS === 'web') {
         syncTimer.current = setInterval(() => {
           sincronizarComServidor().catch(() => {});
         }, SYNC_INTERVAL);
