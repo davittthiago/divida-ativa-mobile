@@ -201,3 +201,10 @@
 - [x] Lixeira: campo de busca por nome ou CPF/CNPJ
 - [x] Lixeira: filtragem em tempo real sem nova requisição ao servidor
 - [x] Lixeira: mensagem "Nenhum resultado encontrado" quando a busca não retorna itens
+
+## Esvaziar Lixeira (Admin)
+
+- [x] Backend: endpoint lixeira.esvaziar — apaga permanentemente todos os registros da lixeira
+- [x] Frontend: botão "🗑️ Esvaziar Lixeira" visível apenas para administrador
+- [x] Frontend: confirmação dupla antes de esvaziar ("Tem certeza?" + digitar "CONFIRMAR")
+- [x] Frontend: badge da sidebar atualizado para zero após esvaziar

@@ -583,6 +583,18 @@ export const appRouter = router({
         await db.excluirDefinitivo(input.id);
         return { success: true };
       }),
+
+    esvaziar: publicProcedure
+      .mutation(async ({ ctx }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const count = await db.esvaziarLixeira();
+        return { success: true, count };
+      }),
   }),
 });
 

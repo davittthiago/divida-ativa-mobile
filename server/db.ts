@@ -257,6 +257,21 @@ export async function excluirDefinitivo(id: number) {
   await db.delete(devedores).where(eq(devedores.id, id));
 }
 
+export async function esvaziarLixeira(): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const { isNotNull } = await import("drizzle-orm");
+  // Conta quantos itens serão apagados
+  const itens = await db
+    .select({ id: devedores.id })
+    .from(devedores)
+    .where(isNotNull(devedores.deletedAt));
+  if (itens.length === 0) return 0;
+  // Apaga todos os registros com deletedAt preenchido
+  await db.delete(devedores).where(isNotNull(devedores.deletedAt));
+  return itens.length;
+}
+
 export async function bulkImportDevedores(items: InsertDevedor[]) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
