@@ -255,3 +255,9 @@
 - [x] Verificar por que o link de Auditoria não aparece na sidebar
 - [x] Corrigir condição de visibilidade (role admin) — adicionado localAuth.me na inicialização
 - [x] Filtro de usuário na auditoria aplica automaticamente ao selecionar no dropdown
+
+## Correção Definitiva Auditoria na Sidebar
+
+- [x] Mover Auditoria para os itens principais da sidebar (sem dependência de role)
+- [x] Adicionar tab de Auditoria na tab bar (visível em qualquer largura)
+- [x] Criar app/(tabs)/auditoria.tsx para a rota da tab funcionar

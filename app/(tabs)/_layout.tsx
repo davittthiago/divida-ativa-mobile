@@ -67,6 +67,15 @@ export default function TabLayout() {
               ),
             }}
           />
+          <Tabs.Screen
+            name="auditoria"
+            options={{
+              title: "Auditoria",
+              tabBarIcon: ({ color }) => (
+                <IconSymbol size={26} name="list.bullet" color={color} />
+              ),
+            }}
+          />
         </Tabs>
       </View>
     </View>

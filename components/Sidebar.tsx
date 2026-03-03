@@ -10,11 +10,10 @@ const NAV_ITEMS = [
   { href: '/(tabs)/index', label: 'Dashboard', icon: 'house.fill' as const },
   { href: '/(tabs)/devedores', label: 'Devedores', icon: 'person.2.fill' as const },
   { href: '/(tabs)/relatorios', label: 'Relatórios', icon: 'chart.bar.fill' as const },
-];
-
-const ADMIN_NAV_ITEMS = [
   { href: '/auditoria', label: 'Auditoria', icon: 'list.bullet' as const },
 ];
+
+const ADMIN_NAV_ITEMS: { href: string; label: string; icon: 'list.bullet' }[] = [];
 
 export function Sidebar() {
   const colors = useColors();
