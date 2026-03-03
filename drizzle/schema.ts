@@ -119,3 +119,25 @@ export const historicoFases = mysqlTable("historico_fases", {
 
 export type HistoricoFase = typeof historicoFases.$inferSelect;
 export type InsertHistoricoFase = typeof historicoFases.$inferInsert;
+
+/**
+ * Log de auditoria geral — registra todas as ações críticas do sistema.
+ */
+export const auditoria = mysqlTable("auditoria", {
+  id: int("id").autoincrement().primaryKey(),
+  // Tipo de ação: login, logout, criar_devedor, editar_devedor, excluir_devedor,
+  // restaurar_devedor, mudar_fase, importar_excel, criar_usuario, editar_usuario,
+  // excluir_usuario, redefinir_senha, esvaziar_lixeira
+  acao: varchar("acao", { length: 64 }).notNull(),
+  descricao: text("descricao").notNull(),
+  usuarioId: int("usuarioId"),
+  usuarioNome: varchar("usuarioNome", { length: 128 }),
+  ip: varchar("ip", { length: 64 }),
+  devedorId: int("devedorId"),
+  devedorNome: varchar("devedorNome", { length: 255 }),
+  dadosExtras: text("dadosExtras"), // JSON com dados adicionais
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Auditoria = typeof auditoria.$inferSelect;
+export type InsertAuditoria = typeof auditoria.$inferInsert;

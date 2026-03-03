@@ -208,3 +208,31 @@
 - [x] Frontend: botão "🗑️ Esvaziar Lixeira" visível apenas para administrador
 - [x] Frontend: confirmação dupla antes de esvaziar ("Tem certeza?" + digitar "CONFIRMAR")
 - [x] Frontend: badge da sidebar atualizado para zero após esvaziar
+
+## Log de Auditoria Geral
+
+- [x] Banco: criar tabela auditoria (id, acao, descricao, usuarioId, usuarioNome, ip, devedorId, devedorNome, dadosExtras, createdAt)
+- [x] Backend: função registrarAuditoria e listarAuditoria no db.ts
+- [x] Backend: registrar login bem-sucedido e tentativa de login falha com IP
+- [x] Backend: registrar criação, edição e exclusão de usuário
+- [x] Backend: registrar redefinição de senha
+- [x] Backend: registrar exclusão de devedor (soft delete para lixeira)
+- [x] Backend: registrar mudança de fase (com fase anterior e nova)
+- [x] Backend: registrar esvaziar lixeira
+- [ ] Backend: registrar importação de Excel (quantidade de registros)
+- [x] Backend: endpoint auditoria.list com filtros (ação, usuário, período, devedor)
+- [x] Frontend: tela Auditoria na sidebar (apenas admin)
+- [x] Frontend: tabela com ação, descrição, usuário, data/hora e IP
+- [x] Frontend: filtros por tipo de ação, usuário e período
+- [x] Frontend: busca por nome do devedor ou usuário
+- [x] Frontend: exportar log em CSV
+
+## App Mobile — Login e Sincronização
+
+- [x] Tela de login no app mobile (mesmas credenciais do web)
+- [x] AuthGuard — redireciona para /login se não autenticado no mobile
+- [x] Correção do mapeamento de dados do backend (result.data)
+- [x] Sincronização automática após login com 521 devedores
+- [x] Botão de logout no header do dashboard mobile
+- [x] Exibição do usuário logado e logout na sidebar web
+- [x] Indicador de última sincronização na sidebar

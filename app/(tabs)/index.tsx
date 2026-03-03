@@ -20,11 +20,16 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 const FASES_ORDEM: FaseDevedor[] = ['pendente', 'notificado', 'parcelamento', 'pago', 'juridico', 'protestado'];
 
 export default function DashboardScreen() {
-  const { devedores, loading, resumoPorFase, valorTotalPorFase, setFiltroFase } = useDevedores();
+  const { devedores, loading, resumoPorFase, valorTotalPorFase, setFiltroFase, currentUser, logout } = useDevedores();
   const colors = useColors();
   const router = useRouter();
   const { isDesktop } = useBreakpoint();
   const isDesktopWeb = Platform.OS === 'web' && isDesktop;
+
+  const handleLogout = () => {
+    if (Platform.OS === 'web') return; // No web, logout é feito pela sidebar
+    logout().then(() => router.replace('/login' as never));
+  };
 
   const resumo = resumoPorFase();
   const totais = valorTotalPorFase();
@@ -72,12 +77,20 @@ export default function DashboardScreen() {
             </Text>
           </View>
           {!isDesktopWeb && (
-            <TouchableOpacity
-              style={[styles.addBtn, { backgroundColor: colors.primary }]}
-              onPress={() => router.push('/cadastro' as never)}
-            >
-              <IconSymbol name="plus" size={22} color="#fff" />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                style={[styles.addBtn, { backgroundColor: colors.primary }]}
+                onPress={() => router.push('/cadastro' as never)}
+              >
+                <IconSymbol name="plus" size={22} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.logoutBtn, { backgroundColor: colors.error + '18' }]}
+                onPress={handleLogout}
+              >
+                <IconSymbol name="arrow.right" size={20} color={colors.error} />
+              </TouchableOpacity>
+            </View>
           )}
         </View>
 
@@ -267,10 +280,22 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
   titleDesktop: { fontSize: 32 },
   subtitle: { fontSize: 14, marginTop: 2 },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   addBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  logoutBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },

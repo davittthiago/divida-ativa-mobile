@@ -7,6 +7,7 @@ import {
   InsertHistoricoFase,
   InsertLocalUser,
   InsertUser,
+  auditoria,
   devedores,
   historicoFases,
   localUsers,
@@ -648,4 +649,120 @@ export async function listaPagamentos(filtroAno?: string) {
     dataPagamento: r.dataPagamento ? r.dataPagamento.toISOString() : null,
     cadastroMunicipal: r.cadastroMunicipal ?? null,
   }));
+}
+
+// ─── Log de Auditoria ─────────────────────────────────────────────────────────
+export interface InsertAuditoriaData {
+  acao: string;
+  descricao: string;
+  usuarioId?: number | null;
+  usuarioNome?: string | null;
+  ip?: string | null;
+  devedorId?: number | null;
+  devedorNome?: string | null;
+  dadosExtras?: Record<string, unknown> | null;
+}
+
+/**
+ * Registra uma entrada no log de auditoria.
+ * Falha silenciosamente para não interromper operações principais.
+ */
+export async function registrarAuditoria(data: InsertAuditoriaData): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+    await db.insert(auditoria).values({
+      acao: data.acao,
+      descricao: data.descricao,
+      usuarioId: data.usuarioId ?? null,
+      usuarioNome: data.usuarioNome ?? null,
+      ip: data.ip ?? null,
+      devedorId: data.devedorId ?? null,
+      devedorNome: data.devedorNome ?? null,
+      dadosExtras: data.dadosExtras ? JSON.stringify(data.dadosExtras) : null,
+    });
+  } catch (err) {
+    console.warn('[Auditoria] Falha ao registrar:', err);
+  }
+}
+
+/**
+ * Lista entradas do log de auditoria com filtros opcionais.
+ */
+export async function listarAuditoria(opts: {
+  page?: number;
+  pageSize?: number;
+  acao?: string;
+  usuarioId?: number;
+  devedorId?: number;
+  dataInicio?: string;
+  dataFim?: string;
+  busca?: string;
+} = {}) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0 };
+
+  const { page = 1, pageSize = 50 } = opts;
+  const offset = (page - 1) * pageSize;
+
+  const conditions: ReturnType<typeof sql>[] = [];
+
+  if (opts.acao) {
+    conditions.push(sql`acao = ${opts.acao}`);
+  }
+  if (opts.usuarioId) {
+    conditions.push(sql`usuarioId = ${opts.usuarioId}`);
+  }
+  if (opts.devedorId) {
+    conditions.push(sql`devedorId = ${opts.devedorId}`);
+  }
+  if (opts.dataInicio) {
+    conditions.push(sql`createdAt >= ${opts.dataInicio}`);
+  }
+  if (opts.dataFim) {
+    // Adiciona 1 dia para incluir o dia final completo
+    conditions.push(sql`createdAt < DATE_ADD(${opts.dataFim}, INTERVAL 1 DAY)`);
+  }
+  if (opts.busca) {
+    const termo = `%${opts.busca}%`;
+    conditions.push(sql`(usuarioNome LIKE ${termo} OR devedorNome LIKE ${termo} OR descricao LIKE ${termo})`);
+  }
+
+  const whereClause = conditions.length > 0
+    ? sql`WHERE ${sql.join(conditions, sql` AND `)}`
+    : sql``;
+
+  const countResult = await db.execute(sql`SELECT COUNT(*) as total FROM auditoria ${whereClause}`);
+  const items = await db.execute(sql`
+    SELECT id, acao, descricao, usuarioId, usuarioNome, ip,
+           devedorId, devedorNome, dadosExtras, createdAt
+    FROM auditoria
+    ${whereClause}
+    ORDER BY createdAt DESC
+    LIMIT ${pageSize} OFFSET ${offset}
+  `);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const total = (countResult as unknown as any[])?.[0]?.[0]?.total ?? 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (items as unknown as any[])?.[0] ?? [];
+
+  return {
+    items: rows.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      acao: r.acao,
+      descricao: r.descricao,
+      usuarioId: r.usuarioId ?? null,
+      usuarioNome: r.usuarioNome ?? null,
+      ip: r.ip ?? null,
+      devedorId: r.devedorId ?? null,
+      devedorNome: r.devedorNome ?? null,
+      dadosExtras: r.dadosExtras ? (() => { try { return JSON.parse(String(r.dadosExtras)); } catch { return null; } })() : null,
+      createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+    })),
+    total: Number(total),
+    page,
+    pageSize,
+    totalPages: Math.ceil(Number(total) / pageSize),
+  };
 }

@@ -37,6 +37,7 @@ const MAPPING = {
   "chart.bar.fill": "bar-chart",
   "list.bullet": "list",
   "arrow.right": "arrow-forward",
+  "arrow.down.doc.fill": "download",
   "arrow.left": "arrow-back",
   "arrow.up.arrow.down": "swap-vert",
   "ellipsis": "more-horiz",

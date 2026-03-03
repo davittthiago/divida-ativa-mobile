@@ -93,6 +93,12 @@ function faseToApi(fase: FaseDevedor): string {
 }
 
 // ─── Estado e Reducer ─────────────────────────────────────────────────────────
+interface CurrentUser {
+  id: number;
+  username: string;
+  displayName?: string;
+  role: 'admin' | 'editor' | 'viewer';
+}
 interface State {
   devedores: Devedor[];
   loading: boolean;
@@ -102,6 +108,7 @@ interface State {
   filtroFase: FaseDevedor | 'todos';
   sessionToken: string | null;
   lastSync: Date | null;
+  currentUser: CurrentUser | null;
 }
 
 type Action =
@@ -113,6 +120,7 @@ type Action =
   | { type: 'SET_FILTRO_FASE'; payload: FaseDevedor | 'todos' }
   | { type: 'SET_SESSION'; payload: string | null }
   | { type: 'SET_LAST_SYNC'; payload: Date }
+  | { type: 'SET_CURRENT_USER'; payload: CurrentUser | null }
   | { type: 'ADD_DEVEDOR'; payload: Devedor }
   | { type: 'UPDATE_DEVEDOR'; payload: Devedor }
   | { type: 'DELETE_DEVEDOR'; payload: string };
@@ -127,6 +135,7 @@ function reducer(state: State, action: Action): State {
     case 'SET_FILTRO_FASE': return { ...state, filtroFase: action.payload };
     case 'SET_SESSION': return { ...state, sessionToken: action.payload };
     case 'SET_LAST_SYNC': return { ...state, lastSync: action.payload };
+    case 'SET_CURRENT_USER': return { ...state, currentUser: action.payload };
     case 'ADD_DEVEDOR': return { ...state, devedores: [action.payload, ...state.devedores] };
     case 'UPDATE_DEVEDOR': return { ...state, devedores: state.devedores.map(d => d.id === action.payload.id ? action.payload : d) };
     case 'DELETE_DEVEDOR': return { ...state, devedores: state.devedores.filter(d => d.id !== action.payload) };
@@ -145,6 +154,8 @@ interface DevedoresContextType {
   busca: string;
   filtroFase: FaseDevedor | 'todos';
   sessionToken: string | null;
+  isLoggedIn: boolean;
+  currentUser: CurrentUser | null;
   setBusca: (busca: string) => void;
   setFiltroFase: (fase: FaseDevedor | 'todos') => void;
   login: (username: string, password: string) => Promise<void>;
@@ -170,6 +181,7 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
     filtroFase: 'todos',
     sessionToken: null,
     lastSync: null,
+    currentUser: null,
   });
 
   const syncTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -189,16 +201,16 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
     const sessionToken = token ?? stateRef.current.sessionToken ?? undefined;
     try {
       dispatch({ type: 'SET_SYNCING', payload: true });
-      const result = await trpcQuery('devedores.list', { pageSize: 1000 }, sessionToken);
+      const result = await trpcQuery('devedores.list', { pageSize: 2000 }, sessionToken);
+      // O backend retorna { data: [...], total, page, pageSize }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const items: any[] = result?.items || result?.data || [];
-      if (Array.isArray(items) && items.length > 0) {
-        const devedores = items.map(apiToDevedor);
-        dispatch({ type: 'SET_DEVEDORES', payload: devedores });
-        dispatch({ type: 'SET_ONLINE', payload: true });
-        dispatch({ type: 'SET_LAST_SYNC', payload: new Date() });
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(devedores));
-      }
+      const items: any[] = Array.isArray(result) ? result : (result?.data || result?.items || result?.devedores || []);
+      // Atualiza mesmo se vazio (garante que lista limpa após logout)
+      const devedores = items.map(apiToDevedor);
+      dispatch({ type: 'SET_DEVEDORES', payload: devedores });
+      dispatch({ type: 'SET_ONLINE', payload: true });
+      dispatch({ type: 'SET_LAST_SYNC', payload: new Date() });
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(devedores));
     } catch (error) {
       console.warn('[Sync] Servidor indisponível, usando cache local:', error);
       dispatch({ type: 'SET_ONLINE', payload: false });
@@ -209,25 +221,34 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
 
   const inicializar = async () => {
     try {
-      // Carrega sessão salva
+       // Carrega sessão salva
       const savedSession = await AsyncStorage.getItem(SESSION_KEY);
       if (savedSession) {
         dispatch({ type: 'SET_SESSION', payload: savedSession });
       }
-
+      // Carrega usuário atual salvo
+      const savedUser = await AsyncStorage.getItem('@divida_ativa:current_user');
+      if (savedUser) {
+        try {
+          dispatch({ type: 'SET_CURRENT_USER', payload: JSON.parse(savedUser) });
+        } catch { /* ignora */ }
+      }
       // Tenta carregar cache local primeiro (para exibir imediatamente)
       const cached = await AsyncStorage.getItem(STORAGE_KEY);
-      if (cached) {
+      if (cached && savedSession) {
         dispatch({ type: 'SET_DEVEDORES', payload: JSON.parse(cached) });
       }
+      // Tenta sincronizar com o servidor (só se tiver sessão)
+      if (savedSession) {
+        await sincronizarComServidor(savedSession || undefined);
+      };
 
-      // Tenta sincronizar com o servidor
-      await sincronizarComServidor(savedSession || undefined);
-
-      // Configura sincronização periódica
-      syncTimer.current = setInterval(() => {
-        sincronizarComServidor().catch(() => {});
-      }, SYNC_INTERVAL);
+      // Configura sincronização periódica (só se logado)
+      if (savedSession) {
+        syncTimer.current = setInterval(() => {
+          sincronizarComServidor().catch(() => {});
+        }, SYNC_INTERVAL);
+      }
     } catch (error) {
       console.warn('[Sync] Erro na inicialização:', error);
     } finally {
@@ -239,7 +260,11 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     // No web, o cookie é gerenciado automaticamente pelo navegador
     if (Platform.OS === 'web') {
-      await trpcMutation('localAuth.login', { username, password });
+      const userData = await trpcMutation('localAuth.login', { username, password });
+      if (userData) {
+        dispatch({ type: 'SET_CURRENT_USER', payload: userData as CurrentUser });
+        await AsyncStorage.setItem('@divida_ativa:current_user', JSON.stringify(userData));
+      }
       await sincronizarComServidor();
       return;
     }
@@ -249,12 +274,23 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ json: { username, password } }),
     });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      const msg = errData?.error?.json?.message || 'Credenciais inválidas';
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const userData = data?.result?.data?.json;
     const setCookie = res.headers.get('set-cookie') || '';
     const match = setCookie.match(/divida_local_session=([^;]+)/);
     const token = match ? match[1] : null;
     if (token) {
       dispatch({ type: 'SET_SESSION', payload: token });
       await AsyncStorage.setItem(SESSION_KEY, token);
+    }
+    if (userData) {
+      dispatch({ type: 'SET_CURRENT_USER', payload: userData as CurrentUser });
+      await AsyncStorage.setItem('@divida_ativa:current_user', JSON.stringify(userData));
     }
     await sincronizarComServidor(token || undefined);
   }, [sincronizarComServidor]);
@@ -266,7 +302,11 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
       // ignora erros de logout
     }
     dispatch({ type: 'SET_SESSION', payload: null });
+    dispatch({ type: 'SET_CURRENT_USER', payload: null });
+    dispatch({ type: 'SET_DEVEDORES', payload: [] });
     await AsyncStorage.removeItem(SESSION_KEY);
+    await AsyncStorage.removeItem('@divida_ativa:current_user');
+    await AsyncStorage.removeItem(STORAGE_KEY);
   }, []);
 
   const sincronizar = useCallback(async () => {
@@ -449,6 +489,8 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
       busca: state.busca,
       filtroFase: state.filtroFase,
       sessionToken: state.sessionToken,
+      isLoggedIn: !!state.sessionToken || (Platform.OS === 'web'),
+      currentUser: state.currentUser,
       setBusca,
       setFiltroFase,
       login,

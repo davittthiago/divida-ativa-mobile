@@ -26,6 +26,13 @@ function decodeLocalSession(token: string): { userId: number; username: string }
   }
 }
 
+// ─── Helper para obter IP do request ────────────────────────────────────────
+function getIp(req: { ip?: string; headers?: Record<string, string | string[] | undefined> }): string {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  if (forwarded) return Array.isArray(forwarded) ? forwarded[0] : forwarded.split(',')[0].trim();
+  return req.ip ?? 'desconhecido';
+}
+
 // ─── Routers ──────────────────────────────────────────────────────────────────
 
 export const appRouter = router({
@@ -50,9 +57,12 @@ export const appRouter = router({
     login: publicProcedure
       .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
-        const user = await db.authenticateLocalUser(input.username, input.password);
-        if (!user) throw new TRPCError({ code: "UNAUTHORIZED", message: "Usuário ou senha incorretos" });
-
+         const user = await db.authenticateLocalUser(input.username, input.password);
+        if (!user) {
+          // Registra tentativa de login falha
+          db.registrarAuditoria({ acao: 'login_falha', descricao: `Tentativa de login falha para usuário "${input.username}"`, ip: getIp(ctx.req) }).catch(() => {});
+          throw new TRPCError({ code: "UNAUTHORIZED", message: "Usuário ou senha incorretos" });
+        }
         const token = encodeLocalSession(user.id, user.username);
         ctx.res.cookie(LOCAL_SESSION_COOKIE, token, {
           httpOnly: true,
@@ -60,13 +70,14 @@ export const appRouter = router({
           maxAge: 7 * 24 * 60 * 60 * 1000, // 7 dias
           secure: process.env.NODE_ENV === "production",
         });
-
+        // Registra login bem-sucedido
+        db.registrarAuditoria({ acao: 'login', descricao: `Usuário "${user.displayName ?? user.username}" fez login`, usuarioId: user.id, usuarioNome: user.displayName ?? user.username, ip: getIp(ctx.req) }).catch(() => {});
         return {
           id: user.id,
           username: user.username,
           displayName: user.displayName,
           role: user.role,
-        };
+        };;
       }),
 
     /**
@@ -160,9 +171,9 @@ export const appRouter = router({
         const me = await db.getLocalUserById(session.userId);
         if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
         await db.createLocalUser(input);
+        db.registrarAuditoria({ acao: 'criar_usuario', descricao: `Usuário "${input.displayName ?? input.username}" criado com perfil ${input.role}`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
         return { success: true };
       }),
-
     update: publicProcedure
       .input(z.object({ id: z.number(), displayName: z.string().optional(), role: z.enum(["admin", "editor", "viewer"]).optional(), ativo: z.boolean().optional(), password: z.string().min(6).optional() }))
       .mutation(async ({ ctx, input }) => {
@@ -174,9 +185,9 @@ export const appRouter = router({
         if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
         const { id, ...data } = input;
         await db.updateLocalUser(id, data);
+        db.registrarAuditoria({ acao: 'editar_usuario', descricao: `Usuário ID ${id} editado`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
         return { success: true };
       }),
-
     delete: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ ctx, input }) => {
@@ -187,9 +198,9 @@ export const appRouter = router({
         const me = await db.getLocalUserById(session.userId);
         if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
         await db.deleteLocalUser(input.id);
+        db.registrarAuditoria({ acao: 'excluir_usuario', descricao: `Usuário ID ${input.id} excluído`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
         return { success: true };
       }),
-
     resetPassword: publicProcedure
       .input(z.object({
         id: z.number(),
@@ -205,6 +216,7 @@ export const appRouter = router({
         // Não permite redefinir a própria senha por aqui (use o perfil)
         if (input.id === me.id) throw new TRPCError({ code: "BAD_REQUEST", message: "Use a tela de Perfil para alterar sua própria senha" });
         await db.updateLocalUser(input.id, { password: input.newPassword });
+        db.registrarAuditoria({ acao: 'redefinir_senha', descricao: `Senha do usuário ID ${input.id} redefinida pelo admin`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
         return { success: true };
       }),
   }),
@@ -365,7 +377,9 @@ export const appRouter = router({
         if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
         const me = await db.getLocalUserById(session.userId);
         if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const devedorParaExcluir = await db.getDevedorById(input.id).catch(() => null);
         await db.deleteDevedor(input.id, me.id, me.displayName ?? me.username);
+        db.registrarAuditoria({ acao: 'excluir_devedor', descricao: `Devedor "${devedorParaExcluir?.nome ?? input.id}" movido para lixeira`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req), devedorId: input.id, devedorNome: devedorParaExcluir?.nome ?? null }).catch(() => {});
         return { success: true };
       }),
 
@@ -458,6 +472,7 @@ export const appRouter = router({
         }
         await db.updateDevedor(input.id, updateData);
         await db.addHistoricoFase({ devedorId: input.id, faseAnterior, faseNova: input.fase, observacao: input.observacao ?? `Fase alterada para ${input.fase}`, alteradoPor: me.id, alteradoPorNome: me.displayName ?? me.username });
+        db.registrarAuditoria({ acao: 'mudar_fase', descricao: `Devedor "${devedor.nome}" alterado de ${faseAnterior} para ${input.fase}`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req), devedorId: input.id, devedorNome: devedor.nome }).catch(() => {});
         return { success: true };
       }),
 
@@ -593,7 +608,32 @@ export const appRouter = router({
         const me = await db.getLocalUserById(session.userId);
         if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
         const count = await db.esvaziarLixeira();
+        db.registrarAuditoria({ acao: 'esvaziar_lixeira', descricao: `Lixeira esvaziada (${count} registros excluídos permanentemente)`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
         return { success: true, count };
+      }),
+  }),
+
+  // ─── Log de Auditoria ─────────────────────────────────────────────────────────
+  auditoria: router({
+    list: publicProcedure
+      .input(z.object({
+        page: z.number().min(1).default(1),
+        pageSize: z.number().min(1).max(200).default(50),
+        acao: z.string().optional(),
+        usuarioId: z.number().optional(),
+        devedorId: z.number().optional(),
+        dataInicio: z.string().optional(),
+        dataFim: z.string().optional(),
+        busca: z.string().optional(),
+      }).optional())
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return db.listarAuditoria(input ?? {});
       }),
   }),
 });
