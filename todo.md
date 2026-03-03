@@ -261,3 +261,11 @@
 - [x] Mover Auditoria para os itens principais da sidebar (sem dependência de role)
 - [x] Adicionar tab de Auditoria na tab bar (visível em qualquer largura)
 - [x] Criar app/(tabs)/auditoria.tsx para a rota da tab funcionar
+
+## Sincronização Web Original ↔ App Mobile
+
+- [x] Verificar qual backend o web original usa — já usa o mesmo backend (porta 3000)
+- [x] Web original e app mobile compartilham o mesmo banco PostgreSQL
+- [x] Login/logout funcionam em ambos com o mesmo banco de dados
+- [x] Adicionar função renderAuditoria no web original (9 registros visíveis)
+- [x] Sincronização bidirecional confirmada: mesmo backend, mesmo banco
