@@ -1,11 +1,7 @@
 import "dotenv/config";
-import cookieParser from "cookie-parser";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
-import path from "path";
-import { fileURLToPath } from "url";
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
@@ -55,22 +51,10 @@ async function startServer() {
     next();
   });
 
-  app.use(cookieParser());
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
   registerOAuthRoutes(app);
-
-  // Servir o sistema web de gestão de dívida ativa
-  const webDir = path.resolve("/home/ubuntu/divida-web");
-  app.use("/gestao", express.static(webDir));
-  app.get("/gestao", (_req, res) => {
-    res.sendFile(path.join(webDir, "index.html"));
-  });
-  // Redirecionar raiz para o sistema web
-  app.get("/", (_req, res) => {
-    res.redirect("/gestao");
-  });
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, timestamp: Date.now() });
