@@ -280,3 +280,21 @@
 
 - [x] Backend: endpoint usuarios.update já aceita username e displayName
 - [x] Web original: botão ✏️ Editar com modal para alterar login, nome e perfil do usuário
+
+
+## Correção Movimentação de Status da Dívida
+
+- [ ] Diagnosticar erro na movimentação de status (qual é o erro exato?)
+- [ ] Criar endpoint de edição completa do devedor (valor principal, valor pago, status, datas)
+- [ ] Adicionar modal de edição com campos: valor principal, valor pago, status, data notificação, data refis, observação
+- [ ] Permitir editar status para: Pendente, Notificado, Pago, Refis/Parcelamento, Jurídico, Protestado
+
+
+## Correção Erro Edição de Devedor
+
+- [x] Corrigir erro "Invalid input: expected string, received number" no valorDivida e valorPago (web original)
+- [ ] Adicionar campos juros e multas no schema do banco
+- [ ] Backend: permitir editar valor original, valor pago, juros, multas, status e datas
+- [ ] App mobile: modal de edição completa com cálculo de saldo devedor
+- [ ] Web original: adicionar campos juros e multas no formulário de edição
+- [ ] Testar edição completa em ambas as plataformas
