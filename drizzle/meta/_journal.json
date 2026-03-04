@@ -71,6 +71,13 @@
       "when": 1772662842847,
       "tag": "0009_abnormal_ghost_rider",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1772666254507,
+      "tag": "0010_tense_baron_strucker",
+      "breakpoints": true
     }
   ]
 }

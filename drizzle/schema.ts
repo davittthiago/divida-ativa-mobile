@@ -85,6 +85,10 @@ export const devedores = mysqlTable("devedores", {
     "ISS",
     "Outras",
   ]).default("Outras"),
+  // Acréscimos
+  juros: decimal("juros", { precision: 15, scale: 2 }).default("0.00"),
+  multas: decimal("multas", { precision: 15, scale: 2 }).default("0.00"),
+  correcao: decimal("correcao", { precision: 15, scale: 2 }).default("0.00"),
   // Valor efetivamente pago (para arrecadação)
   valorPago: decimal("valorPago", { precision: 15, scale: 2 }).default("0.00"),
   observacoes: text("observacoes"),
