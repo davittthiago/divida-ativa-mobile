@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { enviarEmailNotificacao, enviarEmailConfirmacaoPagamento, enviarEmailAlertaCritico } from "./email";
 import {
   Devedor,
   InsertDevedor,
@@ -677,170 +676,7 @@ export async function listaPagamentos(filtroAno?: string) {
   }));
 }
 
-// ─── Mudança de Fase ─────────────────────────────────────────────────────────
-
-/**
- * Muda a fase de um devedor e registra no histórico.
- */
-export async function mudarFaseDevedor(
-  devedorId: number,
-  novaFase: string,
-  usuarioId?: number,
-  usuarioNome?: string,
-  observacao?: string
-) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  // Buscar fase atual
-  const devedor = await getDevedorById(devedorId);
-  if (!devedor) throw new Error("Devedor não encontrado");
-
-  const faseAnterior = devedor.fase;
-
-  // Atualizar fase
-  await db.update(devedores).set({
-    fase: novaFase as any,
-    atualizadoPor: usuarioId ?? null,
-    updatedAt: new Date(),
-  }).where(eq(devedores.id, devedorId));
-
-  // Registrar no histórico
-  await addHistoricoFase({
-    devedorId,
-    faseAnterior,
-    faseNova: novaFase,
-    observacao,
-    alteradoPor: usuarioId ?? null,
-    alteradoPorNome: usuarioNome ?? null,
-  });
-}
-
-/**
- * Registra um pagamento para um devedor (muda para fase "Pago" e registra valor).
- */
-export async function registrarPagamento(
-  devedorId: number,
-  valorPago: string | number,
-  dataPagamento?: Date,
-  usuarioId?: number,
-  usuarioNome?: string
-) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  const devedor = await getDevedorById(devedorId);
-  if (!devedor) throw new Error("Devedor não encontrado");
-
-  const dataPag = dataPagamento || new Date();
-  const valorNum = typeof valorPago === "string" ? parseFloat(valorPago) : valorPago;
-
-  // Atualizar devedor: muda para Pago e registra valor
-  await db.update(devedores).set({
-    fase: "Pago" as any,
-    valorPago: String(valorNum),
-    dataPagamento: dataPag,
-    atualizadoPor: usuarioId ?? null,
-    updatedAt: new Date(),
-  }).where(eq(devedores.id, devedorId));
-
-  // Registrar no histórico
-  await addHistoricoFase({
-    devedorId,
-    faseAnterior: devedor.fase,
-    faseNova: "Pago",
-    observacao: `Pagamento registrado: R$ ${valorNum.toFixed(2)} em ${dataPag.toLocaleDateString('pt-BR')}`,
-    alteradoPor: usuarioId ?? null,
-    alteradoPorNome: usuarioNome ?? null,
-  });
-
-  // Enviar email de confirmação de pagamento
-  if (devedor.email) {
-    await enviarEmailConfirmacaoPagamento(
-      devedor.email,
-      devedor.nome,
-      valorNum,
-      devedor.tipoDivida || 'Outras',
-      dataPag.toLocaleDateString('pt-BR')
-    );
-  }
-}
-
-/**
- * Registra uma notificação para um devedor.
- */
-export async function registrarNotificacao(
-  devedorId: number,
-  dataNotificacao?: Date,
-  fimNotificacao?: Date,
-  usuarioId?: number,
-  usuarioNome?: string
-) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  const devedor = await getDevedorById(devedorId);
-  if (!devedor) throw new Error("Devedor não encontrado");
-
-  const dataNot = dataNotificacao || new Date();
-  const fimNot = fimNotificacao || new Date(dataNot.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 dias
-
-  // Atualizar devedor: muda para Notificado e registra datas
-  await db.update(devedores).set({
-    fase: "Notificado" as any,
-    dataNotificacao: dataNot,
-    fimNotificacao: fimNot,
-    atualizadoPor: usuarioId ?? null,
-    updatedAt: new Date(),
-  }).where(eq(devedores.id, devedorId));
-
-  // Registrar no histórico
-  await addHistoricoFase({
-    devedorId,
-    faseAnterior: devedor.fase,
-    faseNova: "Notificado",
-    observacao: `Notificação registrada em ${dataNot.toLocaleDateString('pt-BR')}, prazo até ${fimNot.toLocaleDateString('pt-BR')}`,
-    alteradoPor: usuarioId ?? null,
-    alteradoPorNome: usuarioNome ?? null,
-  });
-
-  // Enviar email de notificacao
-  if (devedor.email) {
-    await enviarEmailNotificacao(
-      devedor.email,
-      devedor.nome,
-      parseFloat(devedor.valorDivida),
-      devedor.tipoDivida || 'Outras',
-      fimNot.toLocaleDateString('pt-BR')
-    );
-  }
-}
-
-/**
- * Envia alertas criticos por email para devedores com prazo vencido.
- */
-export async function enviarAlertas() {
-  const alertas = await getAlertas();
-  const alertasCriticos = alertas.filter(a => a.urgencia === 'critica');
-
-  for (const alerta of alertasCriticos) {
-    const devedor = await getDevedorById(alerta.id);
-    if (devedor && devedor.email) {
-      const diasVencido = Math.abs(alerta.diasParaVencimento || 0);
-      await enviarEmailAlertaCritico(
-        devedor.email,
-        devedor.nome,
-        parseFloat(devedor.valorDivida),
-        devedor.tipoDivida || 'Outras',
-        diasVencido
-      );
-    }
-  }
-
-  return alertasCriticos.length;
-}
-
-// --- Log de Auditoria ─────────────────────────────────────────────────────────
+// ─── Log de Auditoria ─────────────────────────────────────────────────────────
 export interface InsertAuditoriaData {
   acao: string;
   descricao: string;
@@ -955,4 +791,3 @@ export async function listarAuditoria(opts: {
     totalPages: Math.ceil(Number(total) / pageSize),
   };
 }
-

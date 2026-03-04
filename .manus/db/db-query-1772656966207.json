@@ -1,9 +1,0 @@
-{
-  "query": "UPDATE devedores SET fase = 'Notificado', dataNotificacao = '2026-02-01' WHERE id IN (SELECT id FROM devedores WHERE fase = 'Pendente' LIMIT 5)",
-  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute UPDATE devedores SET fase = 'Notificado', dataNotificacao = '2026-02-01' WHERE id IN (SELECT id FROM devedores WHERE fase = 'Pendente' LIMIT 5)",
-  "rows": [],
-  "messages": [],
-  "stdout": "",
-  "stderr": "",
-  "execution_time_ms": 133
-}
