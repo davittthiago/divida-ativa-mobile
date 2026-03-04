@@ -181,6 +181,7 @@ export async function countAdminUsers() {
 // ─── Devedores ────────────────────────────────────────────────────────────────
 
 export async function listDevedores(opts?: { fase?: string; search?: string; busca?: string; tipo?: string; anoReferencia?: string; page?: number; pageSize?: number }) {
+  console.error('[listDevedores] CHAMADA COM OPTS:', JSON.stringify(opts));
   const db = await getDb();
   if (!db) return { data: [], total: 0, items: [], total_count: 0 };
   const page = opts?.page ?? 1;
@@ -209,11 +210,16 @@ export async function listDevedores(opts?: { fase?: string; search?: string; bus
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  
+  console.log('[listDevedores] DEBUG: fase=', opts?.fase, 'conditions.length=', conditions.length);
 
   const [data, countResult] = await Promise.all([
-    db.select().from(devedores).where(whereClause).orderBy(devedores.nome).limit(pageSize).offset(offset),
+    db.select().from(devedores).where(whereClause).orderBy(devedores.id).limit(pageSize).offset(offset),
     db.select({ count: sql<number>`count(*)` }).from(devedores).where(whereClause),
   ]);
+  
+  console.log('[listDevedores] retornando', data.length, 'devedores');
+  if(data.length > 0) console.log('[listDevedores] primeiro devedor:', data[0].nome, data[0].fase);
 
   const total = Number(countResult[0]?.count ?? 0);
   return { data, items: data, total, total_count: total };
