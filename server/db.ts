@@ -223,7 +223,37 @@ export async function getDevedorById(id: number) {
   const db = await getDb();
   if (!db) return null;
   const result = await db.select().from(devedores).where(eq(devedores.id, id)).limit(1);
-  return result.length > 0 ? result[0] : null;
+  if (result.length === 0) return null;
+  
+  const r = result[0];
+  return {
+    id: r.id,
+    nome: r.nome,
+    cpfCnpj: r.cpfCnpj,
+    telefone: r.telefone,
+    cadastroMunicipal: r.cadastroMunicipal,
+    anoDivida: r.anoDivida,
+    valorDivida: String(r.valorDivida ?? "0"),
+    juros: String(r.juros ?? "0"),
+    multas: String(r.multas ?? "0"),
+    correcao: String(r.correcao ?? "0"),
+    parcelamento: r.parcelamento,
+    refis2025: r.refis2025,
+    fase: r.fase,
+    dataNotificacao: r.dataNotificacao ? r.dataNotificacao.toISOString() : null,
+    fimNotificacao: r.fimNotificacao ? r.fimNotificacao.toISOString() : null,
+    dataPagamento: r.dataPagamento ? r.dataPagamento.toISOString() : null,
+    valorPago: String(r.valorPago ?? "0"),
+    dataEnvioCartorio: r.dataEnvioCartorio ? r.dataEnvioCartorio.toISOString() : null,
+    dataPagamentoCartorio: r.dataPagamentoCartorio ? r.dataPagamentoCartorio.toISOString() : null,
+    tipoDivida: r.tipoDivida,
+    criadoEm: r.criadoEm ? r.criadoEm.toISOString() : null,
+    criadoPor: r.criadoPor,
+    criadoPorNome: r.criadoPorNome,
+    deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
+    deletadoPor: r.deletadoPor,
+    deletadoPorNome: r.deletadoPorNome,
+  };
 }
 
 export async function createDevedor(data: InsertDevedor) {
@@ -658,6 +688,9 @@ export async function listaPagamentos(filtroAno?: string) {
       anoDivida: devedores.anoDivida,
       tipoDivida: devedores.tipoDivida,
       valorDivida: devedores.valorDivida,
+      juros: devedores.juros,
+      multas: devedores.multas,
+      correcao: devedores.correcao,
       valorPago: devedores.valorPago,
       dataPagamento: devedores.dataPagamento,
       cadastroMunicipal: devedores.cadastroMunicipal,
@@ -673,6 +706,9 @@ export async function listaPagamentos(filtroAno?: string) {
     anoDivida: r.anoDivida ?? null,
     tipoDivida: r.tipoDivida ?? null,
     valorDivida: String(r.valorDivida ?? "0"),
+    juros: String(r.juros ?? "0"),
+    multas: String(r.multas ?? "0"),
+    correcao: String(r.correcao ?? "0"),
     valorPago: String(r.valorPago ?? r.valorDivida ?? "0"),
     dataPagamento: r.dataPagamento ? r.dataPagamento.toISOString() : null,
     cadastroMunicipal: r.cadastroMunicipal ?? null,

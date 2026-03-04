@@ -306,6 +306,9 @@ export const appRouter = router({
         const id = await db.createDevedor({
           ...input,
           valorDivida: input.valorDivida,
+          juros: input.juros ?? "0",
+          multas: input.multas ?? "0",
+          correcao: input.correcao ?? "0",
           valorPago: input.valorPago ?? "0",
           dataNotificacao: input.dataNotificacao ? new Date(input.dataNotificacao) : undefined,
           fimNotificacao: input.fimNotificacao ? new Date(input.fimNotificacao) : undefined,
