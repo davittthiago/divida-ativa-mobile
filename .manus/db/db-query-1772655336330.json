@@ -1,0 +1,14 @@
+{
+  "query": "SELECT COUNT(*) as total_devedores, SUM(CAST(valorDivida AS DECIMAL(15,2))) as total_divida FROM devedores;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT COUNT(*) as total_devedores, SUM(CAST(valorDivida AS DECIMAL(15,2))) as total_divida FROM devedores;",
+  "rows": [
+    {
+      "total_devedores": "517",
+      "total_divida": "632280.00"
+    }
+  ],
+  "messages": [],
+  "stdout": "total_devedores\ttotal_divida\n517\t632280.00\n",
+  "stderr": "",
+  "execution_time_ms": 107
+}
