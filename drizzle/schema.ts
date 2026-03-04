@@ -141,3 +141,19 @@ export const auditoria = mysqlTable("auditoria", {
 
 export type Auditoria = typeof auditoria.$inferSelect;
 export type InsertAuditoria = typeof auditoria.$inferInsert;
+
+
+/**
+ * Tabela de tipos de dívida (IPTU, ISS, Taxa de Lixo, etc).
+ */
+export const tiposDivida = mysqlTable("tipos_divida", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 128 }).notNull().unique(),
+  descricao: text("descricao"),
+  ativo: boolean("ativo").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type TipoDivida = typeof tiposDivida.$inferSelect;
+export type InsertTipoDivida = typeof tiposDivida.$inferInsert;

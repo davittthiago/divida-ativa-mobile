@@ -613,6 +613,67 @@ export const appRouter = router({
       }),
   }),
 
+  // ─── Tipos de Dívida ────────────────────────────────────────────────────────────
+  tiposDivida: router({
+    list: publicProcedure
+      .query(async ({ ctx }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.listarTiposDivida();
+      }),
+
+    create: publicProcedure
+      .input(z.object({
+        nome: z.string().min(1),
+        descricao: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me) throw new TRPCError({ code: "FORBIDDEN" });
+        const result = await db.criarTipoDivida(input.nome, input.descricao || '');
+        db.registrarAuditoria({ acao: 'criar_tipo_divida', descricao: `Tipo de dívida criado: ${input.nome}`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
+        return result;
+      }),
+
+    update: publicProcedure
+      .input(z.object({
+        id: z.number(),
+        nome: z.string().min(1).optional(),
+        descricao: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me) throw new TRPCError({ code: "FORBIDDEN" });
+        const result = await db.atualizarTipoDivida(input.id, input.nome, input.descricao);
+        db.registrarAuditoria({ acao: 'atualizar_tipo_divida', descricao: `Tipo de dívida atualizado: ${input.nome}`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
+        return result;
+      }),
+
+    delete: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const me = await db.getLocalUserById(session.userId);
+        if (!me || me.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const result = await db.deletarTipoDivida(input.id);
+        db.registrarAuditoria({ acao: 'deletar_tipo_divida', descricao: `Tipo de dívida deletado: ID ${input.id}`, usuarioId: me.id, usuarioNome: me.displayName ?? me.username, ip: getIp(ctx.req) }).catch(() => {});
+        return result;
+      }),
+  }),
+
   // ─── Relatórios ───────────────────────────────────────────────────────────────
   relatorios: router({
     arrecadacaoPorUsuario: publicProcedure

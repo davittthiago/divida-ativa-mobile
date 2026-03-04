@@ -64,6 +64,13 @@
       "when": 1772661484142,
       "tag": "0008_mixed_scrambler",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1772662842847,
+      "tag": "0009_abnormal_ghost_rider",
+      "breakpoints": true
     }
   ]
 }

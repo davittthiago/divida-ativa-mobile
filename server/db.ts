@@ -7,10 +7,13 @@ import {
   InsertHistoricoFase,
   InsertLocalUser,
   InsertUser,
+  TipoDivida,
+  InsertTipoDivida,
   auditoria,
   devedores,
   historicoFases,
   localUsers,
+  tiposDivida,
   users,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -790,4 +793,74 @@ export async function listarAuditoria(opts: {
     pageSize,
     totalPages: Math.ceil(Number(total) / pageSize),
   };
+}
+
+
+// ─── Tipos de Dívida ──────────────────────────────────────────────────────────
+
+export async function listarTiposDivida() {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[DB] Database not available for listarTiposDivida");
+    return [];
+  }
+  
+  try {
+    const result = await db.select().from(tiposDivida);
+    console.log("[DB] Tipos de dívida encontrados:", result?.length || 0);
+    return result || [];
+  } catch (error) {
+    console.error("[DB] Erro ao listar tipos de dívida:", error);
+    return [];
+  }
+}
+
+export async function criarTipoDivida(nome: string, descricao: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  try {
+    const result = await db.insert(tiposDivida).values({
+      nome,
+      descricao,
+    });
+    return { success: true, nome, descricao };
+  } catch (error) {
+    console.error("[DB] Erro ao criar tipo de dívida:", error);
+    throw error;
+  }
+}
+
+export async function atualizarTipoDivida(id: number, nome?: string, descricao?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  try {
+    const updates: any = {};
+    if (nome) updates.nome = nome;
+    if (descricao !== undefined) updates.descricao = descricao;
+    
+    if (Object.keys(updates).length === 0) {
+      return { success: true };
+    }
+    
+    await db.update(tiposDivida).set(updates).where(eq(tiposDivida.id, id));
+    return { success: true };
+  } catch (error) {
+    console.error("[DB] Erro ao atualizar tipo de dívida:", error);
+    throw error;
+  }
+}
+
+export async function deletarTipoDivida(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  try {
+    await db.delete(tiposDivida).where(eq(tiposDivida.id, id));
+    return { success: true };
+  } catch (error) {
+    console.error("[DB] Erro ao deletar tipo de dívida:", error);
+    throw error;
+  }
 }
