@@ -178,6 +178,18 @@ export default function DevedorDetailScreen() {
           <Text style={[styles.valorNum, { color: colors.primary }]}>{formatarValor(devedor.valor)}</Text>
         </View>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Valor Pago" value={formatarValor(devedor.valorPago || 0)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Juros" value={formatarValor(devedor.juros || 0)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <InfoRow label="Multas" value={formatarValor(devedor.multas || 0)} foreground={colors.foreground} muted={colors.muted} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={[styles.saldoDevedorBox, { backgroundColor: colors.background, borderColor: colors.primary, borderWidth: 2 }]}>
+          <Text style={[styles.saldoDevedorLabel, { color: colors.muted }]}>Saldo Devedor</Text>
+          <Text style={[styles.saldoDevedorNum, { color: colors.primary }]}>{formatarValor((devedor.valor || 0) + (devedor.juros || 0) + (devedor.multas || 0) - (devedor.valorPago || 0))}</Text>
+          <Text style={[styles.saldoDevedorSub, { color: colors.muted }]}>Valor Original + Juros + Multas - Valor Pago</Text>
+        </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <InfoRow label="Parcelamento" value={devedor.parcelamento || '—'} foreground={colors.foreground} muted={colors.muted} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <InfoRow label="Refis 2025" value={devedor.refis2025 || '—'} foreground={colors.foreground} muted={colors.muted} />
@@ -398,6 +410,10 @@ const styles = StyleSheet.create({
   valorDestaque: { alignItems: 'center', paddingVertical: 8 },
   valorLabel: { fontSize: 13 },
   valorNum: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5, marginTop: 4 },
+  saldoDevedorBox: { borderRadius: 10, padding: 14, marginVertical: 4 },
+  saldoDevedorLabel: { fontSize: 12, marginBottom: 6 },
+  saldoDevedorNum: { fontSize: 24, fontWeight: '700', marginBottom: 4 },
+  saldoDevedorSub: { fontSize: 11 },
   historicoItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
