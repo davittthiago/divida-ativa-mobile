@@ -112,62 +112,6 @@ export default function RelatoriosScreen() {
     </View>
   );
 
-  // Gráfico de Arrecadação Mensal por Tipo
-  const ArrecadacaoMensalPorTipo = () => {
-    const tiposDivida = ['IPTU', 'Taxas', 'ISS', 'Outras'];
-    const coresTipo = { IPTU: '#3B82F6', Taxas: '#10B981', ISS: '#F59E0B', Outras: '#8B5CF6' };
-    const arrecadacaoMensal = useMemo(() => {
-      const meses: Record<string, Record<string, number>> = {};
-      devedores.forEach(d => {
-        if(d.dataPagamentoNotificacao || d.dataPagamentoCartorio) {
-          const dataPag = d.dataPagamentoNotificacao || d.dataPagamentoCartorio;
-          if(!dataPag) return;
-          const [ano, mes] = dataPag.split('-');
-          const mesAno = `${mes}/${ano}`;
-          if(!meses[mesAno]) meses[mesAno] = {};
-          tiposDivida.forEach(t => {
-            if(!meses[mesAno][t]) meses[mesAno][t] = 0;
-          });
-          const tipo = d.cadastroMunicipal?.includes('ISS') ? 'ISS' : d.cadastroMunicipal?.includes('Taxa') ? 'Taxas' : d.cadastroMunicipal?.includes('IPTU') ? 'IPTU' : 'Outras';
-          meses[mesAno][tipo] += d.valorPago || d.valor;
-        }
-      });
-      return meses;
-    }, [devedores]);
-    
-    const mesesOrdenados = Object.keys(arrecadacaoMensal).sort();
-    if(mesesOrdenados.length === 0) return null;
-    
-    return (
-      <View style={[styles.arrecadacaoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.cardTitle, { color: colors.foreground }]}>Arrecadação Mensal por Tipo</Text>
-        <View style={styles.arrecadacaoContent}>
-          {mesesOrdenados.map(mes => {
-            const total = tiposDivida.reduce((s, t) => s + (arrecadacaoMensal[mes][t] || 0), 0);
-            return (
-              <View key={mes} style={[styles.mesRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.mesLabel, { color: colors.muted }]}>{mes}</Text>
-                <View style={styles.tiposRow}>
-                  {tiposDivida.map(tipo => {
-                    const valor = arrecadacaoMensal[mes][tipo] || 0;
-                    const pct = total > 0 ? (valor / total) * 100 : 0;
-                    return (
-                      <View key={tipo} style={[styles.tipoBox, { backgroundColor: coresTipo[tipo as keyof typeof coresTipo] + '22', borderColor: coresTipo[tipo as keyof typeof coresTipo] }]}>
-                        <Text style={[styles.tipoLabel, { color: coresTipo[tipo as keyof typeof coresTipo] }]}>{tipo}</Text>
-                        <Text style={[styles.tipoValor, { color: coresTipo[tipo as keyof typeof coresTipo] }]}>{formatarValor(valor)}</Text>
-                        <Text style={[styles.tipoPct, { color: coresTipo[tipo as keyof typeof coresTipo] }]}>{pct.toFixed(0)}%</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-    );
-  };
-
   // Percentuais
   const Percentuais = () => (
     <View style={[styles.pctCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -248,8 +192,6 @@ export default function RelatoriosScreen() {
               </View>
             </View>
             <TabelaFases />
-            {ArrecadacaoMensalPorTipo() && <View style={styles.sectionSpacer} />}
-            {ArrecadacaoMensalPorTipo()}
           </>
         ) : (
           <>
@@ -258,8 +200,6 @@ export default function RelatoriosScreen() {
             <TabelaFases />
             <View style={styles.sectionSpacer} />
             <Percentuais />
-            {ArrecadacaoMensalPorTipo() && <View style={styles.sectionSpacer} />}
-            {ArrecadacaoMensalPorTipo()}
           </>
         )}
 
@@ -324,15 +264,6 @@ const styles = StyleSheet.create({
   pctValue: { fontSize: 13, fontWeight: '600' },
   pctTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   pctFill: { height: '100%', borderRadius: 3 },
-  arrecadacaoCard: { borderRadius: 14, padding: 18, borderWidth: 1, marginBottom: 0 },
-  arrecadacaoContent: { gap: 12 },
-  mesRow: { paddingVertical: 12, borderBottomWidth: 1 },
-  mesLabel: { fontSize: 12, fontWeight: '600', marginBottom: 8 },
-  tiposRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  tipoBox: { flex: 1, minWidth: 80, borderRadius: 8, padding: 10, borderWidth: 1, alignItems: 'center' },
-  tipoLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
-  tipoValor: { fontSize: 12, fontWeight: '700', marginBottom: 2 },
-  tipoPct: { fontSize: 10, fontWeight: '500' },
   sectionSpacer: { height: 16 },
   bottomSpace: { height: 20 },
 });

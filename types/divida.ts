@@ -17,9 +17,6 @@ export interface Devedor {
   nome: string;
   cpfCnpj: string;
   valor: number; // em centavos
-  valorPago?: number; // em centavos
-  juros?: number; // em centavos
-  multas?: number; // em centavos
   telefone?: string;
   anoDivida?: string;
   cadastroMunicipal?: string;
