@@ -50,6 +50,20 @@
       "when": 1772654353429,
       "tag": "0006_mean_nebula",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1772659003907,
+      "tag": "0007_lyrical_purifiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1772661484142,
+      "tag": "0008_mixed_scrambler",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "query": "DELETE FROM devedores WHERE id NOT IN (SELECT MIN(id) FROM (SELECT id FROM devedores GROUP BY cpfCnpj, nome) AS temp);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute DELETE FROM devedores WHERE id NOT IN (SELECT MIN(id) FROM (SELECT id FROM devedores GROUP BY cpfCnpj, nome) AS temp);",
+  "returncode": 1,
+  "logs": [
+    "ERROR 1055 (42000) at line 1: Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'GvUxFADdeWYupaNXcQpy2z.devedores.id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by"
+  ]
+}

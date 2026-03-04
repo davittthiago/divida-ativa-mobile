@@ -1,0 +1,9 @@
+{
+  "query": "DELETE d1 FROM devedores d1 INNER JOIN (SELECT MIN(id) as min_id, cpfCnpj, nome FROM devedores GROUP BY cpfCnpj, nome) d2 ON d1.cpfCnpj = d2.cpfCnpj AND d1.nome = d2.nome AND d1.id > d2.min_id;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute DELETE d1 FROM devedores d1 INNER JOIN (SELECT MIN(id) as min_id, cpfCnpj, nome FROM devedores GROUP BY cpfCnpj, nome) d2 ON d1.cpfCnpj = d2.cpfCnpj AND d1.nome = d2.nome AND d1.id > d2.min_id;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 74
+}
