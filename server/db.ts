@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import { enviarEmailNotificacao, enviarEmailConfirmacaoPagamento, enviarEmailAlertaCritico } from "./email";
 import {
   Devedor,
   InsertDevedor,
@@ -752,6 +753,17 @@ export async function registrarPagamento(
     alteradoPor: usuarioId ?? null,
     alteradoPorNome: usuarioNome ?? null,
   });
+
+  // Enviar email de confirmação de pagamento
+  if (devedor.email) {
+    await enviarEmailConfirmacaoPagamento(
+      devedor.email,
+      devedor.nome,
+      valorNum,
+      devedor.tipoDivida || 'Outras',
+      dataPag.toLocaleDateString('pt-BR')
+    );
+  }
 }
 
 /**
@@ -791,9 +803,44 @@ export async function registrarNotificacao(
     alteradoPor: usuarioId ?? null,
     alteradoPorNome: usuarioNome ?? null,
   });
+
+  // Enviar email de notificacao
+  if (devedor.email) {
+    await enviarEmailNotificacao(
+      devedor.email,
+      devedor.nome,
+      parseFloat(devedor.valorDivida),
+      devedor.tipoDivida || 'Outras',
+      fimNot.toLocaleDateString('pt-BR')
+    );
+  }
 }
 
-// ─── Log de Auditoria ─────────────────────────────────────────────────────────
+/**
+ * Envia alertas criticos por email para devedores com prazo vencido.
+ */
+export async function enviarAlertas() {
+  const alertas = await getAlertas();
+  const alertasCriticos = alertas.filter(a => a.urgencia === 'critica');
+
+  for (const alerta of alertasCriticos) {
+    const devedor = await getDevedorById(alerta.id);
+    if (devedor && devedor.email) {
+      const diasVencido = Math.abs(alerta.diasParaVencimento || 0);
+      await enviarEmailAlertaCritico(
+        devedor.email,
+        devedor.nome,
+        parseFloat(devedor.valorDivida),
+        devedor.tipoDivida || 'Outras',
+        diasVencido
+      );
+    }
+  }
+
+  return alertasCriticos.length;
+}
+
+// --- Log de Auditoria ─────────────────────────────────────────────────────────
 export interface InsertAuditoriaData {
   acao: string;
   descricao: string;
@@ -908,3 +955,4 @@ export async function listarAuditoria(opts: {
     totalPages: Math.ceil(Number(total) / pageSize),
   };
 }
+
