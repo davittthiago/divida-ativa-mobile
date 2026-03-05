@@ -708,23 +708,29 @@ export async function getUserByOpenId(openId: string): Promise<any | null> {
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
-export async function getDashboardStats(): Promise<any> {
+export async function getDashboardStats(): Promise<any[]> {
   const db = await getDb();
-  if (!db) return {};
+  if (!db) return [];
 
   try {
-    const totalDevedores = await db.select({ count: sql<number>`count(*)` }).from(devedores).where(isNull(devedores.deletedAt));
-    const totalDivida = await db.select({ total: sql<number>`SUM(${devedores.valorDivida})` }).from(devedores).where(isNull(devedores.deletedAt));
-    const porFase = await db.select({ fase: devedores.fase, count: sql<number>`count(*)` }).from(devedores).where(isNull(devedores.deletedAt)).groupBy(devedores.fase);
+    const result = await db
+      .select({
+        fase: devedores.fase,
+        count: sql<number>`count(*)`,
+        total: sql<number>`SUM(${devedores.valorDivida})`,
+      })
+      .from(devedores)
+      .where(isNull(devedores.deletedAt))
+      .groupBy(devedores.fase);
 
-    return {
-      totalDevedores: totalDevedores[0]?.count ?? 0,
-      totalDivida: totalDivida[0]?.total ?? 0,
-      porFase: porFase,
-    };
+    return result.map(r => ({
+      fase: r.fase,
+      count: r.count ?? 0,
+      total: r.total ?? 0,
+    }));
   } catch (error) {
     console.warn("[getDashboardStats] Erro:", error);
-    return {};
+    return [];
   }
 }
 
