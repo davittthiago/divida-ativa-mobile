@@ -339,14 +339,15 @@ export async function arrecadacaoPorUsuario() {
   try {
     const result = await db
       .select({
-        usuarioNome: auditoria.usuarioNome,
-        totalAcoes: sql<number>`COUNT(*)`,
-        ultimaAcao: sql<string>`MAX(${auditoria.createdAt})`,
+        nomeUsuario: sql<string>`'admin'`,
+        totalPagamentos: sql<number>`COUNT(CASE WHEN ${devedores.valorPago} > 0 THEN 1 END)`,
+        totalArrecadado: sql<number>`COALESCE(SUM(CASE WHEN ${devedores.valorPago} > 0 THEN CAST(${devedores.valorPago} AS DECIMAL(15,2)) ELSE 0 END), 0)`,
       })
-      .from(auditoria)
-      .where(like(auditoria.acao, "%pago%"))
-      .groupBy(auditoria.usuarioNome)
-      .orderBy(desc(sql<number>`COUNT(*)`));
+      .from(devedores)
+      .where(and(
+        isNull(devedores.deletedAt),
+        sql`${devedores.valorPago} > 0`
+      ));
 
     return result;
   } catch (error) {
