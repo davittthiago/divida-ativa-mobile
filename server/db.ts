@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, like, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import {
@@ -422,6 +422,7 @@ export async function getAlertas(diasSemRetorno: number = 30, diasAntecedencia: 
         dataNotificacao: devedores.dataNotificacao,
         fimNotificacao: devedores.fimNotificacao,
         valorDivida: devedores.valorDivida,
+        diasDesdeNotificacao: sql<number>`DATEDIFF(CURDATE(), ${devedores.dataNotificacao})`,
         urgencia: sql<string>`CASE 
           WHEN ${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} < CURDATE() THEN 'critica'
           WHEN ${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} <= DATE_ADD(CURDATE(), INTERVAL ${diasAntecedencia} DAY) THEN 'alta'
@@ -433,6 +434,7 @@ export async function getAlertas(diasSemRetorno: number = 30, diasAntecedencia: 
       .where(
         and(
           isNull(devedores.deletedAt),
+          ne(devedores.fase, 'Pago'),
           or(
             sql`${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} < CURDATE()`,
             sql`${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} <= DATE_ADD(CURDATE(), INTERVAL ${diasAntecedencia} DAY)`,
