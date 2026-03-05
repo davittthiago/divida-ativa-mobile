@@ -474,3 +474,46 @@ export async function registrarAuditoria(data: {
     console.warn("[Auditoria] Failed to insert audit log:", error);
   }
 }
+
+
+// ─── Arrecadação ──────────────────────────────────────────────────────────────
+export async function listaPagamentos(filtroAno?: string) {
+  const db = await getDb();
+  if (!db) return [];
+
+  try {
+    let query = db
+      .select({
+        id: devedores.id,
+        nome: devedores.nome,
+        dataPagamento: devedores.dataPagamento,
+        valorPago: devedores.valorPago,
+        anoDivida: devedores.anoDivida,
+      })
+      .from(devedores)
+      .where(
+        and(
+          isNull(devedores.deletedAt),
+          // Apenas devedores com pagamento registrado
+          or(
+            sql`${devedores.valorPago} > 0`,
+            sql`${devedores.dataPagamento} IS NOT NULL`
+          )
+        )
+      );
+
+    // Filtro por ano se fornecido
+    if (filtroAno && filtroAno !== "") {
+      query = query.where(like(devedores.anoDivida, `%${filtroAno}%`));
+    }
+
+    const result = await query
+      .orderBy(desc(devedores.dataPagamento))
+      .limit(1000);
+
+    return result;
+  } catch (error) {
+    console.warn("[listaPagamentos] Erro ao listar pagamentos:", error);
+    return [];
+  }
+}

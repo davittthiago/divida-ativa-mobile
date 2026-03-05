@@ -723,6 +723,18 @@ export const appRouter = router({
         return db.listarAuditoria(input ?? {});
       }),
   }),
+
+  arrecadacao: router({
+    listaPagamentos: publicProcedure
+      .input(z.object({ filtroAno: z.string().optional() }).nullish())
+      .query(async ({ ctx, input }) => {
+        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const session = decodeLocalSession(token);
+        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        return db.listaPagamentos(input?.filtroAno ?? undefined);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;
