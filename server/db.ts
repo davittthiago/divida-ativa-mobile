@@ -418,13 +418,14 @@ export async function getAlertas(diasSemRetorno: number = 30, diasAntecedencia: 
         nome: devedores.nome,
         cpfCnpj: devedores.cpfCnpj,
         fase: devedores.fase,
+        tipoDivida: devedores.tipoDivida,
         dataNotificacao: devedores.dataNotificacao,
         fimNotificacao: devedores.fimNotificacao,
         valorDivida: devedores.valorDivida,
-        tipo: sql<string>`CASE 
-          WHEN ${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} < CURDATE() THEN 'vencido'
-          WHEN ${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} <= DATE_ADD(CURDATE(), INTERVAL ${diasAntecedencia} DAY) THEN 'proximo'
-          WHEN ${devedores.dataNotificacao} IS NOT NULL AND ${devedores.dataNotificacao} < DATE_SUB(CURDATE(), INTERVAL ${diasSemRetorno} DAY) THEN 'sem_retorno'
+        urgencia: sql<string>`CASE 
+          WHEN ${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} < CURDATE() THEN 'critica'
+          WHEN ${devedores.fimNotificacao} IS NOT NULL AND ${devedores.fimNotificacao} <= DATE_ADD(CURDATE(), INTERVAL ${diasAntecedencia} DAY) THEN 'alta'
+          WHEN ${devedores.dataNotificacao} IS NOT NULL AND ${devedores.dataNotificacao} < DATE_SUB(CURDATE(), INTERVAL ${diasSemRetorno} DAY) THEN 'media'
           ELSE 'normal'
         END`,
       })
