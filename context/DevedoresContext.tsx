@@ -197,11 +197,16 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const sincronizarComServidor = useCallback(async (token?: string) => {
+  const sincronizarComServidor = useCallback(async (token?: string, filtroFase?: FaseDevedor | 'todos') => {
     const sessionToken = token ?? stateRef.current.sessionToken ?? undefined;
+    const fase = filtroFase ?? stateRef.current.filtroFase;
     try {
       dispatch({ type: 'SET_SYNCING', payload: true });
-      const result = await trpcQuery('devedores.list', { pageSize: 2000 }, sessionToken);
+      const queryInput: Record<string, unknown> = { pageSize: 2000 };
+      if (fase !== 'todos') {
+        queryInput.fase = faseToApi(fase);
+      }
+      const result = await trpcQuery('devedores.list', queryInput, sessionToken);
       // O backend retorna { data: [...], total, page, pageSize }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const items: any[] = Array.isArray(result) ? result : (result?.data || result?.items || result?.devedores || []);
@@ -454,8 +459,12 @@ export function DevedoresProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setFiltroFase = useCallback((fase: FaseDevedor | 'todos') => {
+    console.error('[setFiltroFase] CHAMADO COM FASE:', fase);
     dispatch({ type: 'SET_FILTRO_FASE', payload: fase });
-  }, []);
+    // Sincronizar com o novo filtro
+    console.error('[setFiltroFase] CHAMANDO sincronizarComServidor COM FASE:', fase);
+    sincronizarComServidor(stateRef.current.sessionToken || undefined, fase);
+  }, [sincronizarComServidor]);
 
   const devedoresFiltrados = React.useMemo(() => {
     let lista = state.devedores;

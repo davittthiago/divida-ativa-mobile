@@ -234,14 +234,15 @@ export const appRouter = router({
         pageSize: z.number().default(50),
       }).optional())
       .query(async ({ ctx, input }) => {
-        console.error('[ROUTER devedores.list] input:', input);
+        console.error('[ROUTER devedores.list] input:', JSON.stringify(input));
         const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
         if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
         const session = decodeLocalSession(token);
         if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
         // Aceitar tanto 'search' quanto 'busca'
         const normalizedInput = input ? { ...input, search: input.search || input.busca } : undefined;
-        console.error('[ROUTER devedores.list] normalizedInput:', normalizedInput);
+        console.error('[ROUTER devedores.list] normalizedInput:', JSON.stringify(normalizedInput));
+        console.error('[ROUTER devedores.list] normalizedInput.fase:', normalizedInput?.fase);
         const result = await db.listDevedores(normalizedInput);
         console.error('[ROUTER devedores.list] result.items.length:', result.items.length);
         return result;

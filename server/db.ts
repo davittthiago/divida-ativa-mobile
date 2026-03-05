@@ -1,6 +1,7 @@
 import crypto from "crypto";
-import { and, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import mysql from "mysql2/promise";
 import {
   Devedor,
   InsertDevedor,
@@ -19,14 +20,19 @@ import {
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
+let _pool: mysql.Pool | null = null;
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      if (!_pool) {
+        _pool = mysql.createPool(process.env.DATABASE_URL);
+      }
+      _db = drizzle(_pool, { logger: true });
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
+      _pool = null;
     }
   }
   return _db;
@@ -181,46 +187,47 @@ export async function countAdminUsers() {
 // ─── Devedores ────────────────────────────────────────────────────────────────
 
 export async function listDevedores(opts?: { fase?: string; search?: string; busca?: string; tipo?: string; anoReferencia?: string; page?: number; pageSize?: number }) {
-  console.error('[listDevedores] CHAMADA COM OPTS:', JSON.stringify(opts));
   const db = await getDb();
   if (!db) return { data: [], total: 0, items: [], total_count: 0 };
   const page = opts?.page ?? 1;
   const pageSize = opts?.pageSize ?? 50;
   const offset = (page - 1) * pageSize;
 
-  const { isNull } = await import("drizzle-orm");
-  const conditions = [
-    // Excluir devedores na lixeira (soft delete)
-    isNull(devedores.deletedAt),
-  ];
+  // Construir whereClause incrementalmente
+  console.error('[listDevedores] opts:', JSON.stringify(opts));
+  console.error('[listDevedores] opts.fase:', opts?.fase, 'tipo:', typeof opts?.fase);
+  let whereClause: any = isNull(devedores.deletedAt);
+  
+  // Filtro de fase
   if (opts?.fase && opts.fase !== "Todos" && opts.fase !== "") {
-    conditions.push(eq(devedores.fase, opts.fase as Devedor["fase"]));
+    console.error('[listDevedores] ADICIONANDO FILTRO DE FASE:', opts.fase);
+    whereClause = and(whereClause, eq(devedores.fase, opts.fase.trim() as any));
+  } else {
+    console.error('[listDevedores] FILTRO DE FASE NÃO ADICIONADO');
   }
+  
+  // Filtro de busca
   const searchTerm = opts?.search || opts?.busca;
   if (searchTerm) {
     const term = `%${searchTerm}%`;
-    const searchCond = or(like(devedores.nome, term), like(devedores.cpfCnpj, term));
-    if (searchCond) conditions.push(searchCond);
+    whereClause = and(whereClause, or(like(devedores.nome, term), like(devedores.cpfCnpj, term)));
   }
-  if (opts?.tipo && opts.tipo !== "") {
-    conditions.push(eq(devedores.tipoDivida, opts.tipo as any));
-  }
-  if (opts?.anoReferencia && opts.anoReferencia !== "") {
-    conditions.push(like(devedores.anoDivida, `%${opts.anoReferencia}%`));
-  }
-
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
   
-  console.log('[listDevedores] DEBUG: fase=', opts?.fase, 'conditions.length=', conditions.length);
+  // Filtro de tipo
+  if (opts?.tipo && opts.tipo !== "") {
+    whereClause = and(whereClause, eq(devedores.tipoDivida, opts.tipo as any));
+  }
+  
+  // Filtro de ano
+  if (opts?.anoReferencia && opts.anoReferencia !== "") {
+    whereClause = and(whereClause, like(devedores.anoDivida, `%${opts.anoReferencia}%`));
+  }
 
   const [data, countResult] = await Promise.all([
     db.select().from(devedores).where(whereClause).orderBy(devedores.id).limit(pageSize).offset(offset),
     db.select({ count: sql<number>`count(*)` }).from(devedores).where(whereClause),
   ]);
   
-  console.log('[listDevedores] retornando', data.length, 'devedores');
-  if(data.length > 0) console.log('[listDevedores] primeiro devedor:', data[0].nome, data[0].fase);
-
   const total = Number(countResult[0]?.count ?? 0);
   return { data, items: data, total, total_count: total };
 }
@@ -266,7 +273,7 @@ export async function createDevedor(data: InsertDevedor) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const result = await db.insert(devedores).values(data);
-  return result[0].insertId;
+  return result;
 }
 
 export async function updateDevedor(id: number, data: Partial<InsertDevedor>) {
@@ -275,634 +282,161 @@ export async function updateDevedor(id: number, data: Partial<InsertDevedor>) {
   await db.update(devedores).set(data).where(eq(devedores.id, id));
 }
 
-export async function deleteDevedor(id: number, usuarioId?: number, usuarioNome?: string) {
+export async function deleteDevedor(id: number, deletadoPor?: number, deletadoPorNome?: string) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  // Soft delete: marca como excluído em vez de apagar
-  await db.update(devedores).set({
-    deletedAt: new Date(),
-    deletadoPor: usuarioId ?? null,
-    deletadoPorNome: usuarioNome ?? null,
-  }).where(eq(devedores.id, id));
+  await db.update(devedores).set({ deletedAt: new Date(), deletadoPor, deletadoPorNome }).where(eq(devedores.id, id));
 }
 
-export async function getLixeira() {
-  const db = await getDb();
-  if (!db) return [];
-  const { isNotNull } = await import("drizzle-orm");
-  return db
-    .select({
-      id: devedores.id,
-      nome: devedores.nome,
-      cpfCnpj: devedores.cpfCnpj,
-      valorDivida: devedores.valorDivida,
-      fase: devedores.fase,
-      tipoDivida: devedores.tipoDivida,
-      deletedAt: devedores.deletedAt,
-      deletadoPorNome: devedores.deletadoPorNome,
-    })
-    .from(devedores)
-    .where(isNotNull(devedores.deletedAt))
-    .orderBy(desc(devedores.deletedAt));
-}
-
-export async function restaurarDevedor(id: number) {
+export async function restoreDevedor(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(devedores).set({
-    deletedAt: null,
-    deletadoPor: null,
-    deletadoPorNome: null,
-  }).where(eq(devedores.id, id));
+  await db.update(devedores).set({ deletedAt: null, deletadoPor: null, deletadoPorNome: null }).where(eq(devedores.id, id));
 }
 
-export async function excluirDefinitivo(id: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  await db.delete(devedores).where(eq(devedores.id, id));
-}
+// ─── Histórico de Fases ────────────────────────────────────────────────────────
 
-export async function esvaziarLixeira(): Promise<number> {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  const { isNotNull } = await import("drizzle-orm");
-  // Conta quantos itens serão apagados
-  const itens = await db
-    .select({ id: devedores.id })
-    .from(devedores)
-    .where(isNotNull(devedores.deletedAt));
-  if (itens.length === 0) return 0;
-  // Apaga todos os registros com deletedAt preenchido
-  await db.delete(devedores).where(isNotNull(devedores.deletedAt));
-  return itens.length;
-}
-
-export async function bulkImportDevedores(items: InsertDevedor[]) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  // Inserir em lotes de 100
-  const batchSize = 100;
-  let inserted = 0;
-  for (let i = 0; i < items.length; i += batchSize) {
-    const batch = items.slice(i, i + batchSize);
-    await db.insert(devedores).values(batch);
-    inserted += batch.length;
-  }
-  return inserted;
-}
-
-export async function getDashboardStats() {
-  const db = await getDb();
-  if (!db) return null;
-  const { isNull: isNullDash } = await import("drizzle-orm");
-  const result = await db
-    .select({
-      fase: devedores.fase,
-      count: sql<number>`count(*)`,
-      // Para fase Pago: usa valorPago (valor efetivamente recebido)
-      // Para demais fases: usa valorDivida (valor em aberto)
-      total: sql<number>`SUM(CASE WHEN fase = 'Pago' THEN COALESCE(valorPago, valorDivida) ELSE valorDivida END)`,
-    })
-    .from(devedores)
-    .where(isNullDash(devedores.deletedAt))
-    .groupBy(devedores.fase);
-  return result;
-}
-
-// ─── Importação inteligente ─────────────────────────────────────────────────────
-
-/**
- * Importa devedores de um novo Excel sem duplicar credores já existentes.
- * Regras:
- * - Se CPF/CNPJ já existe no banco: ignora (preserva fase e histórico)
- * - Se não existe: insere como novo devedor na fase Pendente
- * Retorna: { inserted, skipped, total }
- */
-export async function smartImportDevedores(
-  items: Array<{
-    nome: string;
-    cpfCnpj?: string;
-    cadastroMunicipal?: string;
-    anoDivida?: string;
-    valorDivida?: string;
-    parcelamento?: string;
-    refis2025?: string;
-    tipoDivida?: "IPTU" | "Taxa de Lixo" | "Horas Máquinas" | "ISS" | "Outras";
-  }>,
-  criadoPor: number
-) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  // Buscar todos os CPF/CNPJs existentes no banco
-  const existentes = await db.select({ cpfCnpj: devedores.cpfCnpj, nome: devedores.nome }).from(devedores);
-  const cpfCnpjSet = new Set(existentes.map((e) => (e.cpfCnpj ?? "").trim().replace(/\D/g, "")));
-  const nomeSet = new Set(existentes.map((e) => (e.nome ?? "").trim().toLowerCase()));
-
-  const novos: InsertDevedor[] = [];
-  let skipped = 0;
-
-  for (const item of items) {
-    const cpfCnpjNorm = (item.cpfCnpj ?? "").trim().replace(/\D/g, "");
-    const nomeNorm = (item.nome ?? "").trim().toLowerCase();
-
-    // Verificar duplicata por CPF/CNPJ (se tiver) ou por nome exato
-    const isDuplicate =
-      (cpfCnpjNorm.length > 0 && cpfCnpjSet.has(cpfCnpjNorm)) ||
-      (cpfCnpjNorm.length === 0 && nomeSet.has(nomeNorm));
-
-    if (isDuplicate) {
-      skipped++;
-      continue;
-    }
-
-    novos.push({
-      nome: item.nome,
-      cpfCnpj: item.cpfCnpj,
-      cadastroMunicipal: item.cadastroMunicipal,
-      anoDivida: item.anoDivida,
-      valorDivida: item.valorDivida ?? "0",
-      parcelamento: item.parcelamento,
-      refis2025: item.refis2025,
-      tipoDivida: item.tipoDivida,
-      fase: "Pendente",
-      importado: true,
-      criadoPor,
-    });
-
-    // Adicionar ao set para evitar duplicatas dentro do próprio arquivo
-    if (cpfCnpjNorm.length > 0) cpfCnpjSet.add(cpfCnpjNorm);
-    else nomeSet.add(nomeNorm);
-  }
-
-  // Inserir em lotes de 100
-  let inserted = 0;
-  const batchSize = 100;
-  for (let i = 0; i < novos.length; i += batchSize) {
-    const batch = novos.slice(i, i + batchSize);
-    await db.insert(devedores).values(batch);
-    inserted += batch.length;
-  }
-
-  return { inserted, skipped, total: items.length };
-}
-
-// ─── Arrecadação ──────────────────────────────────────────────────────────────
-
-/**
- * Retorna arrecadação por ano de dívida:
- * - Total de pessoas que pagaram (fase = Pago)
- * - Valor total da dívida dessas pessoas
- * - Valor efetivamente pago (valorPago)
- */
-export async function getArrecadacaoPorAno() {
-  const db = await getDb();
-  if (!db) return [];
-
-  // Extrai o ano mais recente do campo anoDivida (que pode ter formatos como "2005-2024", "2006/2024", "2024", etc.)
-  // Usa subquery para poder usar alias no GROUP BY (MySQL não permite alias diretamente)
-  type AnoRow = { ano_extraido: number; total_pessoas: number; total_valor_divida: number; pessoas_pagas: number; valor_arrecadado: number };
-  const result = await db.execute(sql`
-    SELECT
-      ano_extraido,
-      SUM(total_pessoas) AS total_pessoas,
-      SUM(total_valor_divida) AS total_valor_divida,
-      SUM(pessoas_pagas) AS pessoas_pagas,
-      SUM(valor_arrecadado) AS valor_arrecadado
-    FROM (
-      SELECT
-        COALESCE(
-          NULLIF(
-            CAST(
-              TRIM(
-                SUBSTRING_INDEX(
-                  REGEXP_REPLACE(COALESCE(anoDivida, ''), '[^0-9]', ' '),
-                  ' ',
-                  -1
-                )
-              ) AS UNSIGNED
-            ),
-            0
-          ),
-          NULL
-        ) AS ano_extraido,
-        1 AS total_pessoas,
-        COALESCE(valorDivida, 0) AS total_valor_divida,
-        CASE WHEN fase = 'Pago' THEN 1 ELSE 0 END AS pessoas_pagas,
-        CASE WHEN fase = 'Pago' THEN COALESCE(valorPago, valorDivida, 0) ELSE 0 END AS valor_arrecadado
-      FROM devedores
-    ) sub
-    GROUP BY ano_extraido
-    ORDER BY ano_extraido DESC
-  `) as unknown as [AnoRow[], unknown];
-
-  const rows: AnoRow[] = Array.isArray(result[0]) ? (result[0] as AnoRow[]) : (result as unknown as AnoRow[]);
-
-  return rows.map((r) => ({
-    ano: r.ano_extraido && Number(r.ano_extraido) > 1900 ? String(r.ano_extraido) : "Sem ano",
-    totalPessoas: Number(r.total_pessoas),
-    totalValorDivida: Number(r.total_valor_divida ?? 0),
-    pessoasPagas: Number(r.pessoas_pagas ?? 0),
-    valorArrecadado: Number(r.valor_arrecadado ?? 0),
-  }));
-}
-
-/**
- * Retorna arrecadação por tipo de dívida.
- */
-export async function getArrecadacaoPorTipo() {
-  const db = await getDb();
-  if (!db) return [];
-
-  const result = await db
-    .select({
-      tipoDivida: devedores.tipoDivida,
-      totalPessoas: sql<number>`count(*)`,
-      totalValorDivida: sql<number>`sum(valorDivida)`,
-      pessoasPagas: sql<number>`sum(case when fase = 'Pago' then 1 else 0 end)`,
-      valorArrecadado: sql<number>`sum(case when fase = 'Pago' then coalesce(valorPago, valorDivida) else 0 end)`,
-    })
-    .from(devedores)
-    .groupBy(devedores.tipoDivida)
-    .orderBy(devedores.tipoDivida);
-
-  return result.map((r) => ({
-    tipo: r.tipoDivida ?? "Outras",
-    totalPessoas: Number(r.totalPessoas),
-    totalValorDivida: Number(r.totalValorDivida ?? 0),
-    pessoasPagas: Number(r.pessoasPagas ?? 0),
-    valorArrecadado: Number(r.valorArrecadado ?? 0),
-  }));
-}
-
-// ─── Histórico de fases ───────────────────────────────────────────────────────
-
-export async function addHistoricoFase(data: InsertHistoricoFase) {
+export async function createHistoricoFase(data: InsertHistoricoFase) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.insert(historicoFases).values(data);
 }
 
-export async function getHistoricoByDevedor(devedorId: number) {
+export async function listHistoricoFases(devedorId: number) {
   const db = await getDb();
   if (!db) return [];
   return db.select().from(historicoFases).where(eq(historicoFases.devedorId, devedorId)).orderBy(desc(historicoFases.createdAt));
 }
 
-// ─── Alertas de vencimento ────────────────────────────────────────────────────
+// ─── Dashboard ────────────────────────────────────────────────────────────────
 
-export interface AlertaDevedor {
-  id: number;
-  nome: string;
-  cpfCnpj: string | null;
-  valorDivida: string;
-  fase: string;
-  tipoDivida: string | null;
-  dataNotificacao: Date | null;
-  fimNotificacao: Date | null;
-  diasDesdeNotificacao: number | null;
-  diasParaVencimento: number | null;
-  tipoAlerta: "vencido" | "vence_hoje" | "vence_em_breve" | "sem_retorno";
-  urgencia: "critica" | "alta" | "media";
-}
-
-/**
- * Retorna devedores que precisam de atenção:
- * - Notificados com prazo de fim de notificação vencido ou próximo (≤ 7 dias)
- * - Notificados há mais de 30 dias sem mudança de fase (sem retorno)
- * - Parcelamentos com prazo vencido
- */
-export async function getAlertas(diasSemRetorno = 30, diasAntecedencia = 7): Promise<AlertaDevedor[]> {
+export async function getDashboardStats() {
   const db = await getDb();
   if (!db) return [];
-
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  // Busca devedores nas fases que precisam de acompanhamento
-  const candidatos = await db
-    .select({
-      id: devedores.id,
-      nome: devedores.nome,
-      cpfCnpj: devedores.cpfCnpj,
-      valorDivida: devedores.valorDivida,
-      fase: devedores.fase,
-      tipoDivida: devedores.tipoDivida,
-      dataNotificacao: devedores.dataNotificacao,
-      fimNotificacao: devedores.fimNotificacao,
-    })
-    .from(devedores)
-    .where(
-      sql`fase IN ('Notificado', 'Refis/Parcelamento', 'Pendente')`
-    )
-    .orderBy(devedores.dataNotificacao);
-
-  const alertas: AlertaDevedor[] = [];
-
-  for (const d of candidatos) {
-    const dataNotif = d.dataNotificacao ? new Date(d.dataNotificacao) : null;
-    const fimNotif = d.fimNotificacao ? new Date(d.fimNotificacao) : null;
-
-    let diasDesdeNotificacao: number | null = null;
-    let diasParaVencimento: number | null = null;
-    let tipoAlerta: AlertaDevedor["tipoAlerta"] | null = null;
-    let urgencia: AlertaDevedor["urgencia"] = "media";
-
-    if (dataNotif) {
-      diasDesdeNotificacao = Math.floor((hoje.getTime() - dataNotif.getTime()) / (1000 * 60 * 60 * 24));
-    }
-
-    if (fimNotif) {
-      diasParaVencimento = Math.floor((fimNotif.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
-
-      if (diasParaVencimento < 0) {
-        // Prazo de notificação já venceu
-        tipoAlerta = "vencido";
-        urgencia = "critica";
-      } else if (diasParaVencimento === 0) {
-        tipoAlerta = "vence_hoje";
-        urgencia = "critica";
-      } else if (diasParaVencimento <= diasAntecedencia) {
-        tipoAlerta = "vence_em_breve";
-        urgencia = diasParaVencimento <= 3 ? "alta" : "media";
-      }
-    }
-
-    // Se não tem fim de notificação mas está notificado há muito tempo
-    if (!tipoAlerta && d.fase === "Notificado" && diasDesdeNotificacao !== null && diasDesdeNotificacao >= diasSemRetorno) {
-      tipoAlerta = "sem_retorno";
-      urgencia = diasDesdeNotificacao >= diasSemRetorno * 2 ? "alta" : "media";
-    }
-
-    // Pendentes há muito tempo sem nenhuma ação
-    if (!tipoAlerta && d.fase === "Pendente" && diasDesdeNotificacao !== null && diasDesdeNotificacao >= diasSemRetorno) {
-      tipoAlerta = "sem_retorno";
-      urgencia = "media";
-    }
-
-    if (tipoAlerta) {
-      alertas.push({
-        id: d.id,
-        nome: d.nome,
-        cpfCnpj: d.cpfCnpj ?? null,
-        valorDivida: String(d.valorDivida),
-        fase: d.fase,
-        tipoDivida: d.tipoDivida ?? null,
-        dataNotificacao: dataNotif,
-        fimNotificacao: fimNotif,
-        diasDesdeNotificacao,
-        diasParaVencimento,
-        tipoAlerta,
-        urgencia,
-      });
-    }
-  }
-
-  // Ordenar: críticos primeiro, depois por dias para vencimento
-  alertas.sort((a, b) => {
-    const urgOrder = { critica: 0, alta: 1, media: 2 };
-    const diff = urgOrder[a.urgencia] - urgOrder[b.urgencia];
-    if (diff !== 0) return diff;
-    // Dentro da mesma urgência: vencidos primeiro (diasParaVencimento mais negativo)
-    const dA = a.diasParaVencimento ?? 9999;
-    const dB = b.diasParaVencimento ?? 9999;
-    return dA - dB;
-  });
-
-  return alertas;
-}
-
-/**
- * Lista todos os devedores com fase=Pago, ordenados por data de pagamento mais recente.
- * Usado na aba Arrecadação para exibir nome, data real de pagamento e valor.
- */
-export async function listaPagamentos(filtroAno?: string) {
-  const db = await getDb();
-  if (!db) return [];
-
-  const conditions = [sql`fase = 'Pago'`];
-  if (filtroAno) {
-    // Filtra pelo ano da data de pagamento
-    conditions.push(sql`YEAR(dataPagamento) = ${parseInt(filtroAno)}`);
-  }
-
-  const result = await db
-    .select({
-      id: devedores.id,
-      nome: devedores.nome,
-      cpfCnpj: devedores.cpfCnpj,
-      anoDivida: devedores.anoDivida,
-      tipoDivida: devedores.tipoDivida,
-      valorDivida: devedores.valorDivida,
-      juros: devedores.juros,
-      multas: devedores.multas,
-      correcao: devedores.correcao,
-      valorPago: devedores.valorPago,
-      dataPagamento: devedores.dataPagamento,
-      cadastroMunicipal: devedores.cadastroMunicipal,
-    })
-    .from(devedores)
-    .where(sql`fase = 'Pago'`)
-    .orderBy(sql`dataPagamento DESC, id DESC`);
-
-  return result.map((r) => ({
-    id: r.id,
-    nome: r.nome,
-    cpfCnpj: r.cpfCnpj ?? null,
-    anoDivida: r.anoDivida ?? null,
-    tipoDivida: r.tipoDivida ?? null,
-    valorDivida: String(r.valorDivida ?? "0"),
-    juros: String(r.juros ?? "0"),
-    multas: String(r.multas ?? "0"),
-    correcao: String(r.correcao ?? "0"),
-    valorPago: String(r.valorPago ?? r.valorDivida ?? "0"),
-    dataPagamento: r.dataPagamento ? r.dataPagamento.toISOString() : null,
-    cadastroMunicipal: r.cadastroMunicipal ?? null,
+  const result = await db.execute(sql`
+    SELECT
+      fase,
+      COUNT(*) as count,
+      COALESCE(SUM(valorDivida), 0) as total
+    FROM devedores
+    WHERE deletedAt IS NULL
+    GROUP BY fase
+    ORDER BY FIELD(fase, 'Pendente', 'Notificado', 'Refis/Parcelamento', 'Pago', 'Jurídico', 'Protestado')
+  `);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (result as unknown as any[])?.[0] ?? [];
+  return rows.map((r: Record<string, unknown>) => ({
+    fase: String(r.fase ?? ''),
+    count: Number(r.count ?? 0),
+    total: Number(r.total ?? 0),
   }));
 }
 
-// ─── Log de Auditoria ─────────────────────────────────────────────────────────
-export interface InsertAuditoriaData {
-  acao: string;
-  descricao: string;
-  usuarioId?: number | null;
-  usuarioNome?: string | null;
-  ip?: string | null;
-  devedorId?: number | null;
-  devedorNome?: string | null;
-  dadosExtras?: Record<string, unknown> | null;
-}
+// ─── Alertas ────────────────────────────────────────────────────────────────
 
-/**
- * Registra uma entrada no log de auditoria.
- * Falha silenciosamente para não interromper operações principais.
- */
-export async function registrarAuditoria(data: InsertAuditoriaData): Promise<void> {
-  try {
-    const db = await getDb();
-    if (!db) return;
-    await db.insert(auditoria).values({
-      acao: data.acao,
-      descricao: data.descricao,
-      usuarioId: data.usuarioId ?? null,
-      usuarioNome: data.usuarioNome ?? null,
-      ip: data.ip ?? null,
-      devedorId: data.devedorId ?? null,
-      devedorNome: data.devedorNome ?? null,
-      dadosExtras: data.dadosExtras ? JSON.stringify(data.dadosExtras) : null,
-    });
-  } catch (err) {
-    console.warn('[Auditoria] Falha ao registrar:', err);
-  }
-}
-
-/**
- * Lista entradas do log de auditoria com filtros opcionais.
- */
-export async function listarAuditoria(opts: {
-  page?: number;
-  pageSize?: number;
-  acao?: string;
-  usuarioId?: number;
-  devedorId?: number;
-  dataInicio?: string;
-  dataFim?: string;
-  busca?: string;
-} = {}) {
+export async function getAlertas(diasSemRetorno: number = 30, diasAntecedencia: number = 7) {
   const db = await getDb();
-  if (!db) return { items: [], total: 0 };
+  if (!db) return [];
+  const result = await db.execute(sql`
+    SELECT
+      id, nome, cpfCnpj, valorDivida, fase, dataNotificacao, fimNotificacao
+    FROM devedores
+    WHERE deletedAt IS NULL
+      AND fase IN ('Notificado', 'Refis/Parcelamento')
+      AND (
+        (fimNotificacao IS NOT NULL AND DATE(fimNotificacao) <= DATE_ADD(CURDATE(), INTERVAL ${diasAntecedencia} DAY))
+        OR (dataNotificacao IS NOT NULL AND DATE(dataNotificacao) <= DATE_SUB(CURDATE(), INTERVAL ${diasSemRetorno} DAY))
+      )
+    ORDER BY fimNotificacao ASC, dataNotificacao ASC
+  `);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (result as unknown as any[])?.[0] ?? [];
+  return rows.map((r: Record<string, unknown>) => ({
+    id: Number(r.id ?? 0),
+    nome: String(r.nome ?? ''),
+    cpfCnpj: String(r.cpfCnpj ?? ''),
+    valorDivida: Number(r.valorDivida ?? 0),
+    fase: String(r.fase ?? ''),
+    dataNotificacao: r.dataNotificacao ? new Date(r.dataNotificacao as string).toISOString() : null,
+    fimNotificacao: r.fimNotificacao ? new Date(r.fimNotificacao as string).toISOString() : null,
+  }));
+}
 
-  const { page = 1, pageSize = 50 } = opts;
+// ─── Lixeira ────────────────────────────────────────────────────────────────
+
+export async function listLixeira(opts?: { page?: number; pageSize?: number }) {
+  const db = await getDb();
+  if (!db) return { data: [], total: 0, items: [], total_count: 0 };
+  const page = opts?.page ?? 1;
+  const pageSize = opts?.pageSize ?? 50;
   const offset = (page - 1) * pageSize;
 
-  const conditions: ReturnType<typeof sql>[] = [];
+  const [data, countResult] = await Promise.all([
+    db.select().from(devedores).where(sql`${devedores.deletedAt} IS NOT NULL`).orderBy(desc(devedores.deletedAt)).limit(pageSize).offset(offset),
+    db.select({ count: sql<number>`count(*)` }).from(devedores).where(sql`${devedores.deletedAt} IS NOT NULL`),
+  ]);
 
-  if (opts.acao) {
-    conditions.push(sql`acao = ${opts.acao}`);
-  }
-  if (opts.usuarioId) {
-    conditions.push(sql`usuarioId = ${opts.usuarioId}`);
-  }
-  if (opts.devedorId) {
-    conditions.push(sql`devedorId = ${opts.devedorId}`);
-  }
-  if (opts.dataInicio) {
-    conditions.push(sql`createdAt >= ${opts.dataInicio}`);
-  }
-  if (opts.dataFim) {
-    // Adiciona 1 dia para incluir o dia final completo
-    conditions.push(sql`createdAt < DATE_ADD(${opts.dataFim}, INTERVAL 1 DAY)`);
-  }
-  if (opts.busca) {
-    const termo = `%${opts.busca}%`;
-    conditions.push(sql`(usuarioNome LIKE ${termo} OR devedorNome LIKE ${termo} OR descricao LIKE ${termo})`);
-  }
-
-  const whereClause = conditions.length > 0
-    ? sql`WHERE ${sql.join(conditions, sql` AND `)}`
-    : sql``;
-
-  const countResult = await db.execute(sql`SELECT COUNT(*) as total FROM auditoria ${whereClause}`);
-  const items = await db.execute(sql`
-    SELECT id, acao, descricao, usuarioId, usuarioNome, ip,
-           devedorId, devedorNome, dadosExtras, createdAt
-    FROM auditoria
-    ${whereClause}
-    ORDER BY createdAt DESC
-    LIMIT ${pageSize} OFFSET ${offset}
-  `);
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const total = (countResult as unknown as any[])?.[0]?.[0]?.total ?? 0;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rows = (items as unknown as any[])?.[0] ?? [];
-
-  return {
-    items: rows.map((r: Record<string, unknown>) => ({
-      id: r.id,
-      acao: r.acao,
-      descricao: r.descricao,
-      usuarioId: r.usuarioId ?? null,
-      usuarioNome: r.usuarioNome ?? null,
-      ip: r.ip ?? null,
-      devedorId: r.devedorId ?? null,
-      devedorNome: r.devedorNome ?? null,
-      dadosExtras: r.dadosExtras ? (() => { try { return JSON.parse(String(r.dadosExtras)); } catch { return null; } })() : null,
-      createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
-    })),
-    total: Number(total),
-    page,
-    pageSize,
-    totalPages: Math.ceil(Number(total) / pageSize),
-  };
+  const total = Number(countResult[0]?.count ?? 0);
+  return { data, items: data, total, total_count: total };
 }
 
+// ─── Tipos de Dívida ────────────────────────────────────────────────────────
 
-// ─── Tipos de Dívida ──────────────────────────────────────────────────────────
-
-export async function listarTiposDivida() {
+export async function listTiposDivida() {
   const db = await getDb();
-  if (!db) {
-    console.warn("[DB] Database not available for listarTiposDivida");
-    return [];
-  }
-  
-  try {
-    const result = await db.select().from(tiposDivida);
-    console.log("[DB] Tipos de dívida encontrados:", result?.length || 0);
-    return result || [];
-  } catch (error) {
-    console.error("[DB] Erro ao listar tipos de dívida:", error);
-    return [];
-  }
+  if (!db) return [];
+  return db.select().from(tiposDivida).orderBy(tiposDivida.nome);
 }
 
-export async function criarTipoDivida(nome: string, descricao: string) {
+export async function createTipoDivida(data: InsertTipoDivida) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  
+  await db.insert(tiposDivida).values(data);
+}
+
+export async function updateTipoDivida(id: number, data: Partial<InsertTipoDivida>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(tiposDivida).set(data).where(eq(tiposDivida.id, id));
+}
+
+export async function deleteTipoDivida(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(tiposDivida).where(eq(tiposDivida.id, id));
+}
+
+// ─── Auditoria ────────────────────────────────────────────────────────────────
+
+export async function createAuditoria(data: { acao: string; tabela: string; registroId: number; usuarioId?: number; usuarioNome?: string; detalhes?: string }) {
+  const db = await getDb();
+  if (!db) return;
   try {
-    const result = await db.insert(tiposDivida).values({
-      nome,
-      descricao,
+    await db.insert(auditoria).values({
+      acao: data.acao,
+      tabela: data.tabela,
+      registroId: data.registroId,
+      usuarioId: data.usuarioId,
+      usuarioNome: data.usuarioNome,
+      detalhes: data.detalhes,
     });
-    return { success: true, nome, descricao };
   } catch (error) {
-    console.error("[DB] Erro ao criar tipo de dívida:", error);
-    throw error;
+    console.error("[Database] Failed to create auditoria:", error);
   }
 }
 
-export async function atualizarTipoDivida(id: number, nome?: string, descricao?: string) {
+export async function listAuditoria(opts?: { page?: number; pageSize?: number }) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  try {
-    const updates: any = {};
-    if (nome) updates.nome = nome;
-    if (descricao !== undefined) updates.descricao = descricao;
-    
-    if (Object.keys(updates).length === 0) {
-      return { success: true };
-    }
-    
-    await db.update(tiposDivida).set(updates).where(eq(tiposDivida.id, id));
-    return { success: true };
-  } catch (error) {
-    console.error("[DB] Erro ao atualizar tipo de dívida:", error);
-    throw error;
-  }
-}
+  if (!db) return { data: [], total: 0, items: [], total_count: 0 };
+  const page = opts?.page ?? 1;
+  const pageSize = opts?.pageSize ?? 50;
+  const offset = (page - 1) * pageSize;
 
-export async function deletarTipoDivida(id: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  
-  try {
-    await db.delete(tiposDivida).where(eq(tiposDivida.id, id));
-    return { success: true };
-  } catch (error) {
-    console.error("[DB] Erro ao deletar tipo de dívida:", error);
-    throw error;
-  }
+  const [data, countResult] = await Promise.all([
+    db.select().from(auditoria).orderBy(desc(auditoria.createdAt)).limit(pageSize).offset(offset),
+    db.select({ count: sql<number>`count(*)` }).from(auditoria),
+  ]);
+
+  const total = Number(countResult[0]?.count ?? 0);
+  return { data, items: data, total, total_count: total };
 }
