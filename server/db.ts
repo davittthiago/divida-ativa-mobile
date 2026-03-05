@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import {
@@ -206,14 +206,14 @@ export async function listDevedores(opts?: {
       conditions.push(like(devedores.anoDivida, `%${opts.anoReferencia}%`));
     }
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const whereClause = conditions.length > 1 ? and(...conditions) : conditions[0];
 
     const page = opts?.page ?? 1;
     const pageSize = opts?.pageSize ?? 50;
     const offset = (page - 1) * pageSize;
 
     const [data, countResult] = await Promise.all([
-      db.select().from(devedores).where(whereClause).orderBy(desc(devedores.id)).limit(pageSize).offset(offset),
+      db.select().from(devedores).where(whereClause).orderBy(asc(devedores.nome)).limit(pageSize).offset(offset),
       db.select({ count: sql<number>`count(*)` }).from(devedores).where(whereClause),
     ]);
 
@@ -512,7 +512,7 @@ export async function listarAuditoria(opts: {
       );
     }
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const whereClause = conditions.length > 1 ? and(...conditions) : conditions[0];
 
     const page = opts?.page ?? 1;
     const pageSize = opts?.pageSize ?? 50;
