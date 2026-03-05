@@ -440,3 +440,37 @@ export async function listAuditoria(opts?: { page?: number; pageSize?: number })
   const total = Number(countResult[0]?.count ?? 0);
   return { data, items: data, total, total_count: total };
 }
+
+
+// ─── Auditoria ────────────────────────────────────────────────────────────────
+export async function registrarAuditoria(data: {
+  acao: string;
+  descricao: string;
+  usuarioId?: number;
+  usuarioNome?: string;
+  ip?: string;
+  devedorId?: number;
+  devedorNome?: string;
+  dadosExtras?: string;
+}): Promise<void> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Auditoria] Database not available, skipping audit log");
+    return;
+  }
+
+  try {
+    await db.insert(auditoria).values({
+      acao: data.acao,
+      descricao: data.descricao,
+      usuarioId: data.usuarioId,
+      usuarioNome: data.usuarioNome,
+      ip: data.ip,
+      devedorId: data.devedorId,
+      devedorNome: data.devedorNome,
+      dadosExtras: data.dadosExtras,
+    });
+  } catch (error) {
+    console.warn("[Auditoria] Failed to insert audit log:", error);
+  }
+}
