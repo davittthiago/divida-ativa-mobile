@@ -252,6 +252,11 @@ export async function getHistoricoFaseByDevedorId(devedorId: number): Promise<In
   }
 }
 
+// Alias para compatibilidade com o frontend
+export async function getHistoricoByDevedor(devedorId: number): Promise<InsertHistoricoFase[]> {
+  return getHistoricoFaseByDevedorId(devedorId);
+}
+
 // ─── Tipos de Dívida ──────────────────────────────────────────────────────────
 
 export async function createTipoDivida(data: InsertTipoDivida): Promise<void> {
