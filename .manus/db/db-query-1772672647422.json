@@ -1,0 +1,76 @@
+{
+  "query": "SELECT * FROM local_users;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT * FROM local_users;",
+  "rows": [
+    {
+      "id": "1",
+      "username": "admin",
+      "passwordHash": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+      "displayName": "admin",
+      "role": "admin",
+      "ativo": "1",
+      "createdAt": "2026-03-04 20:05:45",
+      "updatedAt": "2026-03-05 00:57:21",
+      "lastLoginAt": "2026-03-05 00:57:22"
+    },
+    {
+      "id": "2",
+      "username": "jheysse",
+      "passwordHash": "45177f4da63857fc1d5faa9a64fbbcbe5ee401af227e3d80940bf8bbc4dcfded",
+      "displayName": "JHEYSSE NAIARA",
+      "role": "admin",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:08:23",
+      "updatedAt": "2026-03-04 22:08:23",
+      "lastLoginAt": "NULL"
+    },
+    {
+      "id": "3",
+      "username": "valtair",
+      "passwordHash": "18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4",
+      "displayName": "VALTAIR OLIVEIRA",
+      "role": "editor",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:08:36",
+      "updatedAt": "2026-03-05 00:12:28",
+      "lastLoginAt": "2026-03-05 00:12:29"
+    },
+    {
+      "id": "4",
+      "username": "vagner",
+      "passwordHash": "18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4",
+      "displayName": "VAGNER WILLIANS",
+      "role": "editor",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:08:52",
+      "updatedAt": "2026-03-04 22:08:52",
+      "lastLoginAt": "NULL"
+    },
+    {
+      "id": "5",
+      "username": "jesulina",
+      "passwordHash": "18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4",
+      "displayName": "JESULINA ALVES DA SILVA DE SOUZA",
+      "role": "editor",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:09:05",
+      "updatedAt": "2026-03-04 22:09:05",
+      "lastLoginAt": "NULL"
+    },
+    {
+      "id": "6",
+      "username": "hian paizante",
+      "passwordHash": "18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4",
+      "displayName": "HIANPAIZANTE BUBACK DA SILVA",
+      "role": "editor",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:09:21",
+      "updatedAt": "2026-03-04 22:09:21",
+      "lastLoginAt": "NULL"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tusername\tpasswordHash\tdisplayName\trole\tativo\tcreatedAt\tupdatedAt\tlastLoginAt\n1\tadmin\t240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9\tadmin\tadmin\t1\t2026-03-04 20:05:45\t2026-03-05 00:57:21\t2026-03-05 00:57:22\n2\tjheysse\t45177f4da63857fc1d5faa9a64fbbcbe5ee401af227e3d80940bf8bbc4dcfded\tJHEYSSE NAIARA\tadmin\t1\t2026-03-04 22:08:23\t2026-03-04 22:08:23\tNULL\n3\tvaltair\t18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4\tVALTAIR OLIVEIRA\teditor\t1\t2026-03-04 22:08:36\t2026-03-05 00:12:28\t2026-03-05 00:12:29\n4\tvagner\t18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4\tVAGNER WILLIANS\teditor\t1\t2026-03-04 22:08:52\t2026-03-04 22:08:52\tNULL\n5\tjesulina\t18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4\tJESULINA ALVES DA SILVA DE SOUZA\teditor\t1\t2026-03-04 22:09:05\t2026-03-04 22:09:05\tNULL\n6\thian paizante\t18944067123cd264698fb9aa5552aee17fef76794201e0c7a340de698ff44ba4\tHIANPAIZANTE BUBACK DA SILVA\teditor\t1\t2026-03-04 22:09:21\t2026-03-04 22:09:21\tNULL\n",
+  "stderr": "",
+  "execution_time_ms": 57
+}
