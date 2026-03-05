@@ -373,6 +373,7 @@ export async function listaPagamentos(filtroAno?: string) {
         valorPago: devedores.valorPago,
         anoDivida: devedores.anoDivida,
         fase: devedores.fase,
+        tipoDivida: devedores.tipoDivida,
       })
       .from(devedores)
       .where(
