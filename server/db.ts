@@ -339,11 +339,12 @@ export async function arrecadacaoPorUsuario() {
   try {
     const result = await db
       .select({
-        nomeUsuario: devedores.atualizadoPor,
+        nomeUsuario: users.name,
         totalPagamentos: sql<number>`COUNT(CASE WHEN ${devedores.valorPago} > 0 THEN 1 END)`,
         totalArrecadado: sql<number>`COALESCE(SUM(CASE WHEN ${devedores.valorPago} > 0 THEN CAST(${devedores.valorPago} AS DECIMAL(15,2)) ELSE 0 END), 0)`,
       })
       .from(devedores)
+      .leftJoin(users, sql`${users.id} = ${devedores.atualizadoPor}`)
       .where(and(
         isNull(devedores.deletedAt),
         sql`${devedores.valorPago} > 0`
