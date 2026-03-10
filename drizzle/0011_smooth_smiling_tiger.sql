@@ -1,0 +1,1 @@
+ALTER TABLE `devedores` MODIFY COLUMN `tipoDivida` enum('IPTU','Taxa de Lixo','Horas Máquinas','ISS','ALVARÁ','Outras') DEFAULT 'Outras';

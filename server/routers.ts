@@ -64,6 +64,11 @@ export const appRouter = router({
           throw new TRPCError({ code: "UNAUTHORIZED", message: "Usuário ou senha incorretos" });
         }
         const token = encodeLocalSession(user.id, user.username);
+        const cookieValue = `${LOCAL_SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
+        console.log('[LOGIN] Setting cookie:', cookieValue);
+        ctx.res.setHeader("Set-Cookie", cookieValue);
+        console.log('[LOGIN] Headers after setHeader:', ctx.res.getHeaders());
+        // Também tenta usar res.cookie como fallback
         ctx.res.cookie(LOCAL_SESSION_COOKIE, token, {
           httpOnly: true,
           sameSite: "lax",
@@ -71,6 +76,7 @@ export const appRouter = router({
           secure: process.env.NODE_ENV === "production",
         });
         // Registra login bem-sucedido
+        console.log('[LOGIN] Login successful for user:', user.username);
         db.registrarAuditoria({ acao: 'login', descricao: `Usuário "${user.displayName ?? user.username}" fez login`, usuarioId: user.id, usuarioNome: user.displayName ?? user.username, ip: getIp(ctx.req) }).catch(() => {});
         return {
           id: user.id,
@@ -288,7 +294,7 @@ export const appRouter = router({
         parcelamento: z.string().optional(),
         refis2025: z.string().optional(),
         fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).default("Pendente"),
-        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).optional(),
+        tipoDivida: z.string().optional(),
         juros: z.string().optional().default("0"),
         multas: z.string().optional().default("0"),
         correcao: z.string().optional().default("0"),
@@ -408,7 +414,7 @@ export const appRouter = router({
         parcelamento: z.string().optional(),
         refis2025: z.string().optional(),
         fase: z.enum(["Pendente", "Notificado", "Refis/Parcelamento", "Pago", "Jurídico", "Protestado"]).default("Pendente"),
-        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).optional(),
+        tipoDivida: z.string().optional(),
         dataNotificacao: z.string().optional(),
         fimNotificacao: z.string().optional(),
         dataPagamento: z.string().optional(),
@@ -499,7 +505,7 @@ export const appRouter = router({
         valorDivida: z.string().default("0"),
         parcelamento: z.string().optional(),
         refis2025: z.string().optional(),
-        tipoDivida: z.enum(["IPTU", "Taxa de Lixo", "Horas Máquinas", "ISS", "Outras"]).optional(),
+        tipoDivida: z.string().optional(),
       })))
       .mutation(async ({ ctx, input }) => {
         const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];

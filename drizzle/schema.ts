@@ -83,6 +83,7 @@ export const devedores = mysqlTable("devedores", {
     "Taxa de Lixo",
     "Horas Máquinas",
     "ISS",
+    "ALVARÁ",
     "Outras",
   ]).default("Outras"),
   // Acréscimos
