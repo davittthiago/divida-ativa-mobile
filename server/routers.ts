@@ -698,10 +698,15 @@ export const appRouter = router({
   relatorios: router({
     arrecadacaoPorUsuario: publicProcedure
       .query(async ({ ctx }) => {
-        const token = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
-        if (!token) throw new TRPCError({ code: "UNAUTHORIZED" });
-        const session = decodeLocalSession(token);
-        if (!session) throw new TRPCError({ code: "UNAUTHORIZED" });
+        // Aceita ambos os tipos de autenticação: local e Manus OAuth
+        const localToken = ctx.req.cookies?.[LOCAL_SESSION_COOKIE];
+        const hasLocalSession = localToken && decodeLocalSession(localToken);
+        const hasMausSession = ctx.user?.id;
+        
+        if (!hasLocalSession && !hasMausSession) {
+          throw new TRPCError({ code: "UNAUTHORIZED" });
+        }
+        
         return db.arrecadacaoPorUsuario();
       }),
   }),

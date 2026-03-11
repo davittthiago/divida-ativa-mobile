@@ -1,0 +1,31 @@
+{
+  "query": "SELECT d.atualizadoPor, u.name, COUNT(*) as total_devedores, COUNT(CASE WHEN d.valorPago > 0 THEN 1 END) as total_com_pagamento, SUM(d.valorPago) as total_valor FROM devedores d LEFT JOIN users u ON d.atualizadoPor = u.id WHERE d.deletedAt IS NULL GROUP BY d.atualizadoPor, u.name ORDER BY d.atualizadoPor;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT d.atualizadoPor, u.name, COUNT(*) as total_devedores, COUNT(CASE WHEN d.valorPago > 0 THEN 1 END) as total_com_pagamento, SUM(d.valorPago) as total_valor FROM devedores d LEFT JOIN users u ON d.atualizadoPor = u.id WHERE d.deletedAt IS NULL GROUP BY d.atualizadoPor, u.name ORDER BY d.atualizadoPor;",
+  "rows": [
+    {
+      "atualizadoPor": "NULL",
+      "name": "NULL",
+      "total_devedores": "513",
+      "total_com_pagamento": "0",
+      "total_valor": "0.00"
+    },
+    {
+      "atualizadoPor": "1",
+      "name": "davitt thiago",
+      "total_devedores": "8",
+      "total_com_pagamento": "7",
+      "total_valor": "3729.71"
+    },
+    {
+      "atualizadoPor": "6",
+      "name": "NULL",
+      "total_devedores": "3",
+      "total_com_pagamento": "3",
+      "total_valor": "362.68"
+    }
+  ],
+  "messages": [],
+  "stdout": "atualizadoPor\tname\ttotal_devedores\ttotal_com_pagamento\ttotal_valor\nNULL\tNULL\t513\t0\t0.00\n1\tdavitt thiago\t8\t7\t3729.71\n6\tNULL\t3\t3\t362.68\n",
+  "stderr": "",
+  "execution_time_ms": 70
+}

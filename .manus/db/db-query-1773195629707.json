@@ -1,0 +1,25 @@
+{
+  "query": "SELECT usuarios_ativos.atualizadoPor, u.id, u.name\nFROM (\n  SELECT DISTINCT atualizadoPor FROM devedores WHERE deletedAt IS NULL\n) AS usuarios_ativos\nLEFT JOIN users u ON u.id = usuarios_ativos.atualizadoPor\nORDER BY usuarios_ativos.atualizadoPor;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT usuarios_ativos.atualizadoPor, u.id, u.name\nFROM (\n  SELECT DISTINCT atualizadoPor FROM devedores WHERE deletedAt IS NULL\n) AS usuarios_ativos\nLEFT JOIN users u ON u.id = usuarios_ativos.atualizadoPor\nORDER BY usuarios_ativos.atualizadoPor;",
+  "rows": [
+    {
+      "atualizadoPor": "NULL",
+      "id": "NULL",
+      "name": "NULL"
+    },
+    {
+      "atualizadoPor": "1",
+      "id": "1",
+      "name": "davitt thiago"
+    },
+    {
+      "atualizadoPor": "6",
+      "id": "NULL",
+      "name": "NULL"
+    }
+  ],
+  "messages": [],
+  "stdout": "atualizadoPor\tid\tname\nNULL\tNULL\tNULL\n1\t1\tdavitt thiago\n6\tNULL\tNULL\n",
+  "stderr": "",
+  "execution_time_ms": 174
+}

@@ -1,0 +1,34 @@
+{
+  "query": "SELECT DISTINCT \n  usuarios_ativos.atualizadoPor,\n  u.id,\n  u.name,\n  COUNT(d.id) as total_devedores,\n  SUM(CASE WHEN d.valorPago > 0 THEN 1 ELSE 0 END) as devedores_com_pagamento,\n  SUM(CASE WHEN d.valorPago > 0 THEN d.valorPago ELSE 0 END) as total_arrecadado\nFROM (\n  SELECT DISTINCT atualizadoPor FROM devedores WHERE deletedAt IS NULL\n) AS usuarios_ativos\nLEFT JOIN devedores d ON d.atualizadoPor = usuarios_ativos.atualizadoPor AND d.deletedAt IS NULL\nLEFT JOIN users u ON u.id = usuarios_ativos.atualizadoPor\nGROUP BY usuarios_ativos.atualizadoPor, u.id, u.name\nORDER BY usuarios_ativos.atualizadoPor;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT DISTINCT \n  usuarios_ativos.atualizadoPor,\n  u.id,\n  u.name,\n  COUNT(d.id) as total_devedores,\n  SUM(CASE WHEN d.valorPago > 0 THEN 1 ELSE 0 END) as devedores_com_pagamento,\n  SUM(CASE WHEN d.valorPago > 0 THEN d.valorPago ELSE 0 END) as total_arrecadado\nFROM (\n  SELECT DISTINCT atualizadoPor FROM devedores WHERE deletedAt IS NULL\n) AS usuarios_ativos\nLEFT JOIN devedores d ON d.atualizadoPor = usuarios_ativos.atualizadoPor AND d.deletedAt IS NULL\nLEFT JOIN users u ON u.id = usuarios_ativos.atualizadoPor\nGROUP BY usuarios_ativos.atualizadoPor, u.id, u.name\nORDER BY usuarios_ativos.atualizadoPor;",
+  "rows": [
+    {
+      "atualizadoPor": "NULL",
+      "id": "NULL",
+      "name": "NULL",
+      "total_devedores": "0",
+      "devedores_com_pagamento": "0",
+      "total_arrecadado": "0.00"
+    },
+    {
+      "atualizadoPor": "1",
+      "id": "1",
+      "name": "davitt thiago",
+      "total_devedores": "8",
+      "devedores_com_pagamento": "7",
+      "total_arrecadado": "3729.71"
+    },
+    {
+      "atualizadoPor": "6",
+      "id": "NULL",
+      "name": "NULL",
+      "total_devedores": "3",
+      "devedores_com_pagamento": "3",
+      "total_arrecadado": "362.68"
+    }
+  ],
+  "messages": [],
+  "stdout": "atualizadoPor\tid\tname\ttotal_devedores\tdevedores_com_pagamento\ttotal_arrecadado\nNULL\tNULL\tNULL\t0\t0\t0.00\n1\t1\tdavitt thiago\t8\t7\t3729.71\n6\tNULL\tNULL\t3\t3\t362.68\n",
+  "stderr": "",
+  "execution_time_ms": 70
+}

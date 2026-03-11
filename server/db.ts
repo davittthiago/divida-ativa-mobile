@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, like, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, like, ne, or, sql, sum } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import {
@@ -337,21 +337,22 @@ export async function arrecadacaoPorUsuario() {
   if (!db) return [];
 
   try {
-    const result = await db
-      .select({
-        nomeUsuario: users.name,
-        totalPagamentos: sql<number>`COUNT(CASE WHEN ${devedores.valorPago} > 0 THEN 1 END)`,
-        totalArrecadado: sql<number>`COALESCE(SUM(CASE WHEN ${devedores.valorPago} > 0 THEN CAST(${devedores.valorPago} AS DECIMAL(15,2)) ELSE 0 END), 0)`,
-      })
-      .from(devedores)
-      .leftJoin(users, sql`${users.id} = ${devedores.atualizadoPor}`)
-      .where(and(
-        isNull(devedores.deletedAt),
-        sql`${devedores.valorPago} > 0`
-      ))
-      .groupBy(devedores.atualizadoPor);
+    // Query SQL que retorna todos os usuários que fizeram movimentação com seus nomes e arrecadação
+    const result = await db.execute(sql`
+      SELECT 
+        COALESCE(u.name, 'Desconhecido') as nomeUsuario,
+        COUNT(CASE WHEN d.valorPago > 0 THEN 1 END) as totalPagamentos,
+        COALESCE(SUM(CASE WHEN d.valorPago > 0 THEN d.valorPago ELSE 0 END), 0) as totalArrecadado
+      FROM (
+        SELECT DISTINCT atualizadoPor FROM devedores WHERE deletedAt IS NULL
+      ) AS usuarios_ativos
+      LEFT JOIN devedores d ON d.atualizadoPor = usuarios_ativos.atualizadoPor AND d.deletedAt IS NULL
+      LEFT JOIN users u ON u.id = usuarios_ativos.atualizadoPor
+      GROUP BY usuarios_ativos.atualizadoPor, u.id, u.name
+      ORDER BY usuarios_ativos.atualizadoPor
+    `);
 
-    return result;
+    return result[0] as any[];
   } catch (error) {
     console.warn("[arrecadacaoPorUsuario] Erro:", error);
     return [];
