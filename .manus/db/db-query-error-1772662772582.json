@@ -1,8 +1,0 @@
-{
-  "query": "INSERT INTO tipos_divida (nome, descricao) VALUES \n('IPTU', 'Imposto Predial e Territorial Urbano'),\n('Taxa de Lixo', 'Taxa de Coleta e Limpeza Pública'),\n('ISS', 'Imposto sobre Serviços'),\n('Horas Máquina', 'Aluguel de Máquinas e Equipamentos'),\n('Multa', 'Multas e Penalidades'),\n('Outras', 'Outras Dívidas');",
-  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute INSERT INTO tipos_divida (nome, descricao) VALUES \n('IPTU', 'Imposto Predial e Territorial Urbano'),\n('Taxa de Lixo', 'Taxa de Coleta e Limpeza Pública'),\n('ISS', 'Imposto sobre Serviços'),\n('Horas Máquina', 'Aluguel de Máquinas e Equipamentos'),\n('Multa', 'Multas e Penalidades'),\n('Outras', 'Outras Dívidas');",
-  "returncode": 1,
-  "logs": [
-    "ERROR 1146 (42S02) at line 1: Table 'gvuxfaddewyupanxcqpy2z.tipos_divida' doesn't exist"
-  ]
-}

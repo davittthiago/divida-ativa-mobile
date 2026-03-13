@@ -1,8 +1,0 @@
-{
-  "query": "INSERT INTO users (id, email, name, password) VALUES \n(2, 'hian.paizante@email.com', 'HIAN PAIZANTE BUBACK DA SILVA', 'dummy'),\n(3, 'jesulina.alves@email.com', 'JESULINA ALVES DA SILVA DE SOUZA', 'dummy')\nON DUPLICATE KEY UPDATE name=VALUES(name);",
-  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute INSERT INTO users (id, email, name, password) VALUES \n(2, 'hian.paizante@email.com', 'HIAN PAIZANTE BUBACK DA SILVA', 'dummy'),\n(3, 'jesulina.alves@email.com', 'JESULINA ALVES DA SILVA DE SOUZA', 'dummy')\nON DUPLICATE KEY UPDATE name=VALUES(name);",
-  "returncode": 1,
-  "logs": [
-    "ERROR 1054 (42S22) at line 1: Unknown column 'password' in 'field list'"
-  ]
-}

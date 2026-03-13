@@ -1,1 +1,0 @@
-DROP TABLE `tipos_divida`;
