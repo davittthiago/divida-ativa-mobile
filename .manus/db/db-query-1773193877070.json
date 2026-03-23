@@ -1,0 +1,31 @@
+{
+  "query": "SELECT d.atualizadoPor, COUNT(*) as total, u.id, u.name, u.email FROM devedores d LEFT JOIN users u ON d.atualizadoPor = u.id GROUP BY d.atualizadoPor ORDER BY d.atualizadoPor;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT d.atualizadoPor, COUNT(*) as total, u.id, u.name, u.email FROM devedores d LEFT JOIN users u ON d.atualizadoPor = u.id GROUP BY d.atualizadoPor ORDER BY d.atualizadoPor;",
+  "rows": [
+    {
+      "atualizadoPor": "NULL",
+      "total": "513",
+      "id": "NULL",
+      "name": "NULL",
+      "email": "NULL"
+    },
+    {
+      "atualizadoPor": "1",
+      "total": "8",
+      "id": "1",
+      "name": "davitt thiago",
+      "email": "davittthiago12@gmail.com"
+    },
+    {
+      "atualizadoPor": "6",
+      "total": "3",
+      "id": "NULL",
+      "name": "NULL",
+      "email": "NULL"
+    }
+  ],
+  "messages": [],
+  "stdout": "atualizadoPor\ttotal\tid\tname\temail\nNULL\t513\tNULL\tNULL\tNULL\n1\t8\t1\tdavitt thiago\tdavittthiago12@gmail.com\n6\t3\tNULL\tNULL\tNULL\n",
+  "stderr": "",
+  "execution_time_ms": 60
+}

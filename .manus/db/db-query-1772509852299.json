@@ -1,0 +1,114 @@
+{
+  "query": "SELECT COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'devedores' ORDER BY ORDINAL_POSITION;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'devedores' ORDER BY ORDINAL_POSITION;",
+  "rows": [
+    {
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int"
+    },
+    {
+      "COLUMN_NAME": "nome",
+      "COLUMN_TYPE": "varchar(255)"
+    },
+    {
+      "COLUMN_NAME": "cpfCnpj",
+      "COLUMN_TYPE": "varchar(20)"
+    },
+    {
+      "COLUMN_NAME": "telefone",
+      "COLUMN_TYPE": "varchar(30)"
+    },
+    {
+      "COLUMN_NAME": "cadastroMunicipal",
+      "COLUMN_TYPE": "varchar(50)"
+    },
+    {
+      "COLUMN_NAME": "anoDivida",
+      "COLUMN_TYPE": "varchar(50)"
+    },
+    {
+      "COLUMN_NAME": "valorDivida",
+      "COLUMN_TYPE": "decimal(15,2)"
+    },
+    {
+      "COLUMN_NAME": "parcelamento",
+      "COLUMN_TYPE": "varchar(100)"
+    },
+    {
+      "COLUMN_NAME": "refis2025",
+      "COLUMN_TYPE": "varchar(100)"
+    },
+    {
+      "COLUMN_NAME": "fase",
+      "COLUMN_TYPE": "enum('Pendente','Notificado','Refis/Parcelamento','Pago','Jurídico','Protestado')"
+    },
+    {
+      "COLUMN_NAME": "dataNotificacao",
+      "COLUMN_TYPE": "date"
+    },
+    {
+      "COLUMN_NAME": "fimNotificacao",
+      "COLUMN_TYPE": "date"
+    },
+    {
+      "COLUMN_NAME": "dataPagamento",
+      "COLUMN_TYPE": "date"
+    },
+    {
+      "COLUMN_NAME": "dataEnvioCartorio",
+      "COLUMN_TYPE": "date"
+    },
+    {
+      "COLUMN_NAME": "dataPagamentoCartorio",
+      "COLUMN_TYPE": "date"
+    },
+    {
+      "COLUMN_NAME": "observacoes",
+      "COLUMN_TYPE": "text"
+    },
+    {
+      "COLUMN_NAME": "importado",
+      "COLUMN_TYPE": "tinyint(1)"
+    },
+    {
+      "COLUMN_NAME": "criadoPor",
+      "COLUMN_TYPE": "int"
+    },
+    {
+      "COLUMN_NAME": "atualizadoPor",
+      "COLUMN_TYPE": "int"
+    },
+    {
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "timestamp"
+    },
+    {
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "timestamp"
+    },
+    {
+      "COLUMN_NAME": "tipoDivida",
+      "COLUMN_TYPE": "enum('IPTU','Taxa de Lixo','Horas Máquinas','ISS','Outras')"
+    },
+    {
+      "COLUMN_NAME": "valorPago",
+      "COLUMN_TYPE": "decimal(15,2)"
+    },
+    {
+      "COLUMN_NAME": "deletedAt",
+      "COLUMN_TYPE": "timestamp"
+    },
+    {
+      "COLUMN_NAME": "deletadoPor",
+      "COLUMN_TYPE": "int"
+    },
+    {
+      "COLUMN_NAME": "deletadoPorNome",
+      "COLUMN_TYPE": "varchar(128)"
+    }
+  ],
+  "messages": [],
+  "stdout": "COLUMN_NAME\tCOLUMN_TYPE\nid\tint\nnome\tvarchar(255)\ncpfCnpj\tvarchar(20)\ntelefone\tvarchar(30)\ncadastroMunicipal\tvarchar(50)\nanoDivida\tvarchar(50)\nvalorDivida\tdecimal(15,2)\nparcelamento\tvarchar(100)\nrefis2025\tvarchar(100)\nfase\tenum('Pendente','Notificado','Refis/Parcelamento','Pago','Jurídico','Protestado')\ndataNotificacao\tdate\nfimNotificacao\tdate\ndataPagamento\tdate\ndataEnvioCartorio\tdate\ndataPagamentoCartorio\tdate\nobservacoes\ttext\nimportado\ttinyint(1)\ncriadoPor\tint\natualizadoPor\tint\ncreatedAt\ttimestamp\nupdatedAt\ttimestamp\ntipoDivida\tenum('IPTU','Taxa de Lixo','Horas Máquinas','ISS','Outras')\nvalorPago\tdecimal(15,2)\ndeletedAt\ttimestamp\ndeletadoPor\tint\ndeletadoPorNome\tvarchar(128)\n",
+  "stderr": "",
+  "execution_time_ms": 61
+}

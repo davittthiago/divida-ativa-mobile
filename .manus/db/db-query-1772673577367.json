@@ -1,0 +1,40 @@
+{
+  "query": "SELECT id, nome, cpfCnpj, valorDivida FROM devedores WHERE deletedAt IS NULL ORDER BY nome ASC LIMIT 5;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT id, nome, cpfCnpj, valorDivida FROM devedores WHERE deletedAt IS NULL ORDER BY nome ASC LIMIT 5;",
+  "rows": [
+    {
+      "id": "2069",
+      "nome": "51110115 T. D. M. S.",
+      "cpfCnpj": "51110115000170",
+      "valorDivida": "1885.35"
+    },
+    {
+      "id": "2100",
+      "nome": "A M DA CONCEICAO & CIA LTDA - ME",
+      "cpfCnpj": "09179016000188",
+      "valorDivida": "4.50"
+    },
+    {
+      "id": "2072",
+      "nome": "A. C. FERRO",
+      "cpfCnpj": "32228200000192",
+      "valorDivida": "385.74"
+    },
+    {
+      "id": "2070",
+      "nome": "ABEL RODRIGUES DE OLIVEIRA",
+      "cpfCnpj": "36198366120",
+      "valorDivida": "556.14"
+    },
+    {
+      "id": "2071",
+      "nome": "ABNER HENRIQUE DIAS DOS SANTOS",
+      "cpfCnpj": "01814564276",
+      "valorDivida": "13.76"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tnome\tcpfCnpj\tvalorDivida\n2069\t51110115 T. D. M. S.\t51110115000170\t1885.35\n2100\tA M DA CONCEICAO & CIA LTDA - ME\t09179016000188\t4.50\n2072\tA. C. FERRO\t32228200000192\t385.74\n2070\tABEL RODRIGUES DE OLIVEIRA\t36198366120\t556.14\n2071\tABNER HENRIQUE DIAS DOS SANTOS\t01814564276\t13.76\n",
+  "stderr": "",
+  "execution_time_ms": 56
+}

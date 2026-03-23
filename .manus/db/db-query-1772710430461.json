@@ -1,0 +1,40 @@
+{
+  "query": "SELECT id, nome, dataNotificacao, DATEDIFF(CURDATE(), dataNotificacao) as diasDesdeNotificacao FROM devedores WHERE dataNotificacao IS NOT NULL LIMIT 5",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT id, nome, dataNotificacao, DATEDIFF(CURDATE(), dataNotificacao) as diasDesdeNotificacao FROM devedores WHERE dataNotificacao IS NOT NULL LIMIT 5",
+  "rows": [
+    {
+      "id": "2070",
+      "nome": "ABEL RODRIGUES DE OLIVEIRA",
+      "dataNotificacao": "2026-02-01",
+      "diasDesdeNotificacao": "32"
+    },
+    {
+      "id": "2072",
+      "nome": "A. C. FERRO",
+      "dataNotificacao": "2026-01-30",
+      "diasDesdeNotificacao": "34"
+    },
+    {
+      "id": "2073",
+      "nome": "ADAIR JOSE MENEGOL",
+      "dataNotificacao": "2026-01-31",
+      "diasDesdeNotificacao": "33"
+    },
+    {
+      "id": "2074",
+      "nome": "ADAM JHOSUA PADOVAN",
+      "dataNotificacao": "2026-02-01",
+      "diasDesdeNotificacao": "32"
+    },
+    {
+      "id": "2075",
+      "nome": "ADÃO BENTO PEREIRA",
+      "dataNotificacao": "2026-02-01",
+      "diasDesdeNotificacao": "32"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tnome\tdataNotificacao\tdiasDesdeNotificacao\n2070\tABEL RODRIGUES DE OLIVEIRA\t2026-02-01\t32\n2072\tA. C. FERRO\t2026-01-30\t34\n2073\tADAIR JOSE MENEGOL\t2026-01-31\t33\n2074\tADAM JHOSUA PADOVAN\t2026-02-01\t32\n2075\tADÃO BENTO PEREIRA\t2026-02-01\t32\n",
+  "stderr": "",
+  "execution_time_ms": 95
+}

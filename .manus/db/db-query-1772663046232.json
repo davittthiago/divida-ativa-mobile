@@ -1,0 +1,58 @@
+{
+  "query": "SELECT * FROM tipos_divida;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT * FROM tipos_divida;",
+  "rows": [
+    {
+      "id": "1",
+      "nome": "IPTU",
+      "descricao": "Imposto Predial e Territorial Urbano",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:20:59",
+      "updatedAt": "2026-03-04 22:20:59"
+    },
+    {
+      "id": "2",
+      "nome": "Taxa de Lixo",
+      "descricao": "Taxa de Coleta e Limpeza Pública",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:20:59",
+      "updatedAt": "2026-03-04 22:20:59"
+    },
+    {
+      "id": "3",
+      "nome": "ISS",
+      "descricao": "Imposto sobre Serviços",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:20:59",
+      "updatedAt": "2026-03-04 22:20:59"
+    },
+    {
+      "id": "4",
+      "nome": "Horas Máquina",
+      "descricao": "Aluguel de Máquinas e Equipamentos",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:20:59",
+      "updatedAt": "2026-03-04 22:20:59"
+    },
+    {
+      "id": "5",
+      "nome": "Multa",
+      "descricao": "Multas e Penalidades",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:20:59",
+      "updatedAt": "2026-03-04 22:20:59"
+    },
+    {
+      "id": "6",
+      "nome": "Outras",
+      "descricao": "Outras Dívidas",
+      "ativo": "1",
+      "createdAt": "2026-03-04 22:20:59",
+      "updatedAt": "2026-03-04 22:20:59"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tnome\tdescricao\tativo\tcreatedAt\tupdatedAt\n1\tIPTU\tImposto Predial e Territorial Urbano\t1\t2026-03-04 22:20:59\t2026-03-04 22:20:59\n2\tTaxa de Lixo\tTaxa de Coleta e Limpeza Pública\t1\t2026-03-04 22:20:59\t2026-03-04 22:20:59\n3\tISS\tImposto sobre Serviços\t1\t2026-03-04 22:20:59\t2026-03-04 22:20:59\n4\tHoras Máquina\tAluguel de Máquinas e Equipamentos\t1\t2026-03-04 22:20:59\t2026-03-04 22:20:59\n5\tMulta\tMultas e Penalidades\t1\t2026-03-04 22:20:59\t2026-03-04 22:20:59\n6\tOutras\tOutras Dívidas\t1\t2026-03-04 22:20:59\t2026-03-04 22:20:59\n",
+  "stderr": "",
+  "execution_time_ms": 125
+}

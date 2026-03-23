@@ -85,13 +85,6 @@
       "when": 1773183902546,
       "tag": "0011_smooth_smiling_tiger",
       "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "5",
-      "when": 1773415497669,
-      "tag": "0012_sturdy_rhodey",
-      "breakpoints": true
     }
   ]
 }

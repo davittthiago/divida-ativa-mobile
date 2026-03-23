@@ -1,0 +1,22 @@
+{
+  "query": "SELECT id, name FROM users ORDER BY id;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute SELECT id, name FROM users ORDER BY id;",
+  "rows": [
+    {
+      "id": "1",
+      "name": "davitt thiago"
+    },
+    {
+      "id": "2",
+      "name": "HIAN PAIZANTE BUBACK DA SILVA"
+    },
+    {
+      "id": "3",
+      "name": "JESULINA ALVES DA SILVA DE SOUZA"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tname\n1\tdavitt thiago\n2\tHIAN PAIZANTE BUBACK DA SILVA\n3\tJESULINA ALVES DA SILVA DE SOUZA\n",
+  "stderr": "",
+  "execution_time_ms": 55
+}
