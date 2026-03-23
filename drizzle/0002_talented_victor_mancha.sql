@@ -1,0 +1,2 @@
+ALTER TABLE `devedores` ADD `tipoDivida` enum('IPTU','Taxa de Lixo','Horas Máquinas','ISS','Outras') DEFAULT 'Outras';--> statement-breakpoint
+ALTER TABLE `devedores` ADD `valorPago` decimal(15,2) DEFAULT '0.00';

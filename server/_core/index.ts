@@ -54,10 +54,20 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
+  // Servir arquivos estáticos do frontend web
+  app.use(express.static("/home/ubuntu/divida-web"));
+
   registerOAuthRoutes(app);
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, timestamp: Date.now() });
+  });
+
+  // Servir index.html para todas as rotas que não são API
+  app.get("*", (req, res) => {
+    if (!req.path.startsWith("/api")) {
+      res.sendFile("/home/ubuntu/divida-web/index.html");
+    }
   });
 
   app.use(
