@@ -1,9 +1,0 @@
-{
-  "query": "INSERT INTO local_users (username, passwordHash, displayName, role, ativo) VALUES ('admin', '240be518fabd2724ddb6f04eeb1da5967448d7e1', 'Administrador', 'admin', 1) ON DUPLICATE KEY UPDATE passwordHash = '240be518fabd2724ddb6f04eeb1da5967448d7e1';",
-  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2VHjvDuFSdJShAc.64b4e080bde4 --database GvUxFADdeWYupaNXcQpy2z --execute INSERT INTO local_users (username, passwordHash, displayName, role, ativo) VALUES ('admin', '240be518fabd2724ddb6f04eeb1da5967448d7e1', 'Administrador', 'admin', 1) ON DUPLICATE KEY UPDATE passwordHash = '240be518fabd2724ddb6f04eeb1da5967448d7e1';",
-  "rows": [],
-  "messages": [],
-  "stdout": "",
-  "stderr": "",
-  "execution_time_ms": 64
-}
